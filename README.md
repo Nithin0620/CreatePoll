@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# CreatePoll
 
-## Getting Started
+Create. Share. Vote. Decide.
 
-First, run the development server:
+Phase 2 is implemented: Next.js (JavaScript), Neon PostgreSQL via Prisma, Google-only auth via Auth.js, single/multiple choice polls, share links with QR + OpenGraph preview, one vote per person, expiry, live results, poll duplication, anonymous mode, hidden/gated results, password protection, invite-only polls, vote changes, participant options, and comments.
+
+## Setup
+
+1. Copy `.env.example` to `.env` and fill in:
+
+   - `DATABASE_URL` — Neon pooled connection string
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — Google OAuth credentials
+   - `AUTH_SECRET` — long random string
+   - `NEXT_PUBLIC_APP_URL` — local or deployed origin
+   - `CRON_SECRET` — secret used by the close-expired cron route
+
+2. Add `NEXT_PUBLIC_APP_URL/api/auth/callback/google` as an authorized redirect URI in Google OAuth.
+
+3. Apply the generated migration:
+
+   ```bash
+   npx prisma migrate deploy
+   ```
+
+## Commands
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm test
+DATABASE_URL_TEST=<test-branch-url> npm run test:db
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For production, run `npx prisma migrate deploy` and call `POST /api/cron/close-expired` with `Authorization: Bearer $CRON_SECRET` every minute.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/p/[slug]` — the shareable voting page
+- `app/invite/[token]` — invite acceptance flow
+- `app/new` — poll creation
+- `app/actions` — authenticated server actions
+- `lib/data.js` — server-only DAL that returns sanitized DTOs
+- `lib/access.js` — password-cookie and restricted-membership checks
+- `lib/reveal.js` — result-gating rules
+- `prisma/schema.prisma` — database schema
+- `prisma/migrations` — generated SQL migrations
+- `plan.md` — full five-phase product plan

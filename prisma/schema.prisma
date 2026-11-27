@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String?
+  email         String?      @unique
+  emailVerified DateTime?    @map("email_verified")
+  image         String?
+  createdAt     DateTime     @default(now()) @map("created_at")
+  accounts      Account[]
+  sessions      Session[]
+  polls         Poll[]       @relation("PollCreator")
+  ballots       Ballot[]
+  memberships   PollMember[]
+  invites       PollInvite[] @relation("InviteCreator")
+  comments      PollComment[]
+  createdOptions PollOption[] @relation("OptionCreator")
+  templates     Template[]
+  collections   Collection[]
+
+  @@map("users")
+}
+
+model Account {
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Poll {
+  id                String           @id @default(cuid())
+  slug              String           @unique
+  question          String           @db.VarChar(200)
+  type              PollType         @default(SINGLE)
+  status            PollStatus       @default(OPEN)
+  visibility        Visibility       @default(PUBLIC)
+  creatorId         String           @map("creator_id")
+  creator           User             @relation("PollCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  closesAt          DateTime?        @map("closes_at")
+  closedAt          DateTime?        @map("closed_at")
+  maxSelections     Int              @default(1) @map("max_selections")
+  anonymous         Boolean          @default(false)
+  hideResults       Boolean          @default(false) @map("hide_results")
+  revealCondition   RevealCondition  @default(IMMEDIATE) @map("reveal_condition")
+  passwordHash      String?          @map("password_hash")
+  allowChange       Boolean          @default(false) @map("allow_change")
+  allowAddOptions   Boolean          @default(false) @map("allow_add_options")
+  allowComments     Boolean          @default(false) @map("allow_comments")
+  quorum            Int              @default(1)
+  scaleMax          Int              @default(5) @map("scale_max")
+  collectionId      String?          @map("collection_id")
+  groupDecision     Boolean          @default(false) @map("group_decision")
+  resultsRevealedAt DateTime?        @map("results_revealed_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  options           PollOption[]
+  ballots           Ballot[]
+  members           PollMember[]
+  invites           PollInvite[]
+  comments          PollComment[]
+  collection        Collection?      @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  decision          PollDecision?
+  reminders         Reminder[]
+  recurrings        RecurringPoll[]  @relation("RecurringSource")
+
+  @@index([status, closesAt])
+  @@index([creatorId, collectionId])
+  @@map("polls")
+}
+
+model PollOption {
+  id         String            @id @default(cuid())
+  pollId     String            @map("poll_id")
+  label      String            @db.VarChar(120)
+  value      Json?             @db.JsonB
+  position   Int
+  status     OptionStatus      @default(APPROVED)
+  createdById String?          @map("created_by_id")
+  createdBy  User?             @relation("OptionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  poll       Poll              @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  selections BallotSelection[]
+
+  @@index([pollId, position])
+  @@index([pollId, status])
+  @@map("poll_options")
+}
+
+model PollMember {
+  id            String   @id @default(cuid())
+  pollId        String   @map("poll_id")
+  userId        String   @map("user_id")
+  role          MemberRole @default(MEMBER)
+  reminderOptIn Boolean  @default(false) @map("reminder_opt_in")
+  joinedAt      DateTime @default(now()) @map("joined_at")
+  poll          Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reminders Reminder[]
+
+  @@unique([pollId, userId])
+  @@index([userId])
+  @@map("poll_members")
+}
+
+model PollInvite {
+  id          String    @id @default(cuid())
+  pollId      String    @map("poll_id")
+  tokenHash   String    @unique @map("token_hash")
+  email       String?
+  createdById String    @map("created_by_id")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  poll        Poll      @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  creator     User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([pollId])
+  @@map("poll_invites")
+}
+
+model PollComment {
+  id        String   @id @default(cuid())
+  pollId    String   @map("poll_id")
+  authorId  String   @map("author_id")
+  body      String   @db.VarChar(500)
+  parentId  String?  @map("parent_id")
+  isHidden  Boolean  @default(false) @map("is_hidden")
+  createdAt DateTime @default(now()) @map("created_at")
+  poll      Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([pollId, createdAt])
+  @@map("poll_comments")
+}
+
+model Ballot {
+  id          String            @id @default(cuid())
+  pollId      String            @map("poll_id")
+  userId      String            @map("user_id")
+  submittedAt DateTime          @default(now()) @map("submitted_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  poll        Poll              @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selections  BallotSelection[]
+
+  @@unique([pollId, userId])
+  @@index([pollId])
+  @@map("ballots")
+}
+
+model BallotSelection {
+  id        String     @id @default(cuid())
+  ballotId  String     @map("ballot_id")
+  optionId  String     @map("option_id")
+  rank      Int?
+  score     Int?
+  textValue String?    @map("text_value") @db.Text
+  isHidden  Boolean    @default(false) @map("is_hidden")
+  ballot    Ballot     @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([ballotId, optionId])
+  @@index([ballotId])
+  @@map("ballot_selections")
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  ownerId   String?  @map("owner_id")
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(120)
+  type      PollType
+  payload   Json     @db.JsonB
+  isPublic  Boolean  @default(false) @map("is_public")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("templates")
+}
+
+model Collection {
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(120)
+  color     String   @default("#6366f1") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+  polls     Poll[]
+
+  @@index([ownerId])
+  @@map("collections")
+}
+
+model PollDecision {
+  id             String   @id @default(cuid())
+  pollId         String   @unique @map("poll_id")
+  winnerOptionId String?  @map("winner_option_id")
+  method         String   @db.VarChar(40)
+  announcement   String   @db.Text
+  decidedAt      DateTime @default(now()) @map("decided_at")
+  poll           Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@index([decidedAt])
+  @@map("poll_decisions")
+}
+
+model Reminder {
+  id          String         @id @default(cuid())
+  pollId      String         @map("poll_id")
+  memberId    String         @map("member_id")
+  nudge       Int
+  scheduledAt DateTime       @map("scheduled_at")
+  sentAt      DateTime?      @map("sent_at")
+  status      ReminderStatus @default(PENDING)
+  poll        Poll           @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  member      PollMember     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, memberId, nudge])
+  @@index([status, scheduledAt])
+  @@map("reminders")
+}
+
+model RecurringPoll {
+  id           String   @id @default(cuid())
+  sourcePollId String   @map("source_poll_id")
+  rrule        String   @db.VarChar(200)
+  nextRunAt    DateTime @map("next_run_at")
+  active       Boolean  @default(true)
+  lastPollId   String?  @map("last_poll_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  sourcePoll   Poll     @relation("RecurringSource", fields: [sourcePollId], references: [id], onDelete: Cascade)
+
+  @@index([active, nextRunAt])
+  @@map("recurring_polls")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  pollId    String?  @map("poll_id")
+  actorId   String?  @map("actor_id")
+  action    String   @db.VarChar(80)
+  metadata  Json?    @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([pollId, createdAt])
+  @@map("audit_log")
+}
+
+model RateLimitEvent {
+  id        String   @id @default(cuid())
+  keyHash   String   @unique @map("key_hash")
+  pollId    String?  @map("poll_id")
+  count     Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("rate_limit_events")
+}
+
+enum PollType {
+  SINGLE
+  MULTIPLE
+  DATE_TIME
+  RANKED
+  RATING
+  YES_NO_MAYBE
+  OPEN
+}
+
+enum PollStatus {
+  OPEN
+  CLOSED
+}
+
+enum Visibility {
+  PUBLIC
+  RESTRICTED
+}
+
+enum RevealCondition {
+  IMMEDIATE
+  ALL_VOTED
+  CLOSED
+  MANUAL
+}
+
+enum OptionStatus {
+  APPROVED
+  PENDING
+}
+
+enum MemberRole {
+  CREATOR
+  MEMBER
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  SKIPPED
+}

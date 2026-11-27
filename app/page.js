@@ -1,68 +1,190 @@
-import Image from "next/image";
+import Link from "next/link";
+import { createCollection } from "@/app/actions/collections";
+import { createPollFromTemplate } from "@/app/actions/polls";
+import Header from "@/components/Header";
+import PollCard from "@/components/PollCard";
+import { getCurrentUser } from "@/lib/auth";
+import { getHomeDTO, getTemplatesDTO } from "@/lib/data";
 
-export default function Home() {
+export const instant = false;
+
+function Section({ title, polls, empty, allowDuplicate = false }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <section className="space-y-4">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+      {polls.length === 0 ? (
+        <p className="text-sm text-slate-400">{empty}</p>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {polls.map((poll) => (
+            <PollCard key={poll.id} poll={poll} allowDuplicate={allowDuplicate} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default async function Home({ searchParams }) {
+  const sessionUser = await getCurrentUser();
+  const user = sessionUser ? { name: sessionUser.name, email: sessionUser.email } : null;
+  const data = await getHomeDTO(sessionUser?.id ?? null);
+  const templates = await getTemplatesDTO(sessionUser?.id ?? null);
+  const { error, collectionCreated, collectionDeleted } = await searchParams;
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <Header user={user} />
+
+      <main className="mx-auto w-full max-w-5xl px-5 py-12">
+        {error ? (
+          <p className="mb-8 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+        ) : null}
+        {collectionCreated ? (
+          <p className="mb-8 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            Collection created.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+        ) : null}
+        {collectionDeleted ? (
+          <p className="mb-8 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            Collection deleted.
+          </p>
+        ) : null}
+
+        {!user ? (
+          <div className="mx-auto max-w-xl text-center">
+            <h1 className="text-4xl font-semibold tracking-tight text-slate-900">
+              Create. Share. Vote. Decide.
+            </h1>
+            <p className="mt-4 text-base text-slate-600">
+              A decision starts with one link. No dashboard to learn, no clutter to skip.
+            </p>
+            <div className="mt-8">
+              <Link
+                href="/signin"
+                className="inline-flex rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Get started
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-12">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Your polls</h1>
+                <p className="mt-2 text-sm text-slate-500">Everything you created or voted in.</p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/history"
+                  className="inline-flex rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-white"
+                >
+                  Decision history
+                </Link>
+                <Link
+                  href="/new"
+                  className="inline-flex rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+                >
+                  Create a poll
+                </Link>
+              </div>
+            </div>
+
+            <section className="space-y-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                Collections
+              </h2>
+              <form action={createCollection} className="flex flex-wrap gap-2">
+                <input
+                  name="name"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  placeholder="New collection name"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  name="color"
+                  type="color"
+                  defaultValue="#6366f1"
+                  className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Add collection
+                </button>
+              </form>
+              {data.collections.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Collections group related polls on your dashboard.
+                </p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-3">
+                  {data.collections.map((collection) => (
+                    <Link
+                      key={collection.id}
+                      href={`/collections/${collection.id}`}
+                      className="rounded-xl border border-slate-200 bg-white p-4"
+                    >
+                      <span
+                        className="mr-2 inline-block h-3 w-3 rounded-full"
+                        style={{ backgroundColor: collection.color }}
+                      />
+                      <span className="text-sm font-semibold text-slate-900">{collection.name}</span>
+                      <p className="mt-1 text-xs text-slate-500">{collection.pollCount} polls</p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                Start from a template
+              </h2>
+              <div className="grid gap-3 md:grid-cols-3">
+                {templates.map((template) => (
+                  <form
+                    key={template.id}
+                    action={createPollFromTemplate}
+                    className="rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <input type="hidden" name="templateId" value={template.id} />
+                    <p className="text-sm font-semibold text-slate-900">{template.name}</p>
+                    <p className="mt-1 text-xs text-slate-500">{template.type}</p>
+                    <button
+                      type="submit"
+                      className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                    >
+                      Use template →
+                    </button>
+                  </form>
+                ))}
+              </div>
+            </section>
+
+            <Section
+              title="Active polls"
+              polls={data.active}
+              empty="No active polls. Create one in ten seconds."
+              allowDuplicate
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            <Section
+              title="Recently closed"
+              polls={data.closed}
+              empty="Closed polls will appear here."
+              allowDuplicate
+            />
+            <Section
+              title="Polls you voted in"
+              polls={data.participated}
+              empty="Polls you participate in will appear here."
+            />
+          </div>
+        )}
       </main>
     </div>
   );
