@@ -1,6 +1,6 @@
 import { runRecurringJob } from "@/lib/jobs";
 
-export async function POST(request) {
+async function handle(request) {
   const secret = process.env.CRON_SECRET;
   const authorization = request.headers.get("authorization");
 
@@ -10,4 +10,12 @@ export async function POST(request) {
 
   const result = await runRecurringJob();
   return Response.json(result);
+}
+
+export async function GET(request) {
+  return handle(request);
+}
+
+export async function POST(request) {
+  return handle(request);
 }
