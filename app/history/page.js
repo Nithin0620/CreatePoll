@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Header from "@/components/Header";
 import GoogleButton from "@/components/GoogleButton";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollectionsDTO, getHistoryDTO } from "@/lib/data";
 
@@ -63,12 +64,12 @@ export default async function HistoryPage({ searchParams }) {
               </option>
             ))}
           </select>
-          <button
-            type="submit"
+          <SubmitButton
+            pendingText="Filtering…"
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
           >
             Filter
-          </button>
+          </SubmitButton>
         </form>
 
         {decisions.length === 0 ? (

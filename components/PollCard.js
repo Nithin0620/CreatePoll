@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { duplicatePoll } from "@/app/actions/polls";
+import SubmitButton from "@/components/SubmitButton";
 
 function shortDate(value) {
   if (!value) return "No deadline";
@@ -41,9 +42,13 @@ export default function PollCard({ poll, allowDuplicate = false }) {
         {allowDuplicate ? (
           <form action={duplicatePoll}>
             <input type="hidden" name="slug" value={poll.slug} />
-            <button type="submit" className="font-medium text-indigo-600 hover:text-indigo-800">
+            <SubmitButton
+              pendingText="Duplicating…"
+              spinnerSize="xs"
+              className="font-medium text-indigo-600 hover:text-indigo-800"
+            >
               Duplicate
-            </button>
+            </SubmitButton>
           </form>
         ) : (
           <span>{poll.creatorName ? `by ${poll.creatorName}` : ""}</span>

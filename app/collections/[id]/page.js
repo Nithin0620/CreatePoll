@@ -4,6 +4,7 @@ import { deleteCollection, renameCollection } from "@/app/actions/collections";
 import Header from "@/components/Header";
 import GoogleButton from "@/components/GoogleButton";
 import PollCard from "@/components/PollCard";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollectionDTO } from "@/lib/data";
 
@@ -61,9 +62,13 @@ export default async function CollectionPage({ params, searchParams }) {
             </h1>
             <form action={deleteCollection}>
               <input type="hidden" name="id" value={collection.id} />
-              <button type="submit" className="text-sm font-medium text-red-600 hover:text-red-800">
+              <SubmitButton
+                pendingText="Deleting…"
+                spinnerSize="xs"
+                className="text-sm font-medium text-red-600 hover:text-red-800"
+              >
                 Delete collection
-              </button>
+              </SubmitButton>
             </form>
           </div>
           <form action={renameCollection} className="mt-5 flex flex-wrap gap-2">
@@ -75,12 +80,12 @@ export default async function CollectionPage({ params, searchParams }) {
               maxLength={120}
               className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
-            <button
-              type="submit"
+            <SubmitButton
+              pendingText="Renaming…"
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
             >
               Rename
-            </button>
+            </SubmitButton>
           </form>
         </section>
 

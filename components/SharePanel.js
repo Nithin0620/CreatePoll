@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import LoadingSpinner from "@/components/LoadingSpinner";
 
 export default function SharePanel({ url }) {
   const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const encoded = encodeURIComponent(url);
 
   async function copy() {
@@ -24,9 +26,12 @@ export default function SharePanel({ url }) {
     }
 
     try {
+      setSharing(true);
       await navigator.share({ title: "CreatePoll", url });
     } catch {
       return;
+    } finally {
+      setSharing(false);
     }
   }
 
@@ -43,16 +48,34 @@ export default function SharePanel({ url }) {
         <button
           type="button"
           onClick={copy}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
         >
-          <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+          {copied ? (
+            <>
+              <svg className="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+              </svg>
+              <span aria-live="polite">Copied!</span>
+            </>
+          ) : (
+            <span>Copy link</span>
+          )}
         </button>
         <button
           type="button"
           onClick={share}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          disabled={sharing}
+          aria-busy={sharing}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-75"
         >
-          Share
+          {sharing ? (
+            <>
+              <LoadingSpinner size="sm" />
+              <span>Sharing…</span>
+            </>
+          ) : (
+            <span>Share</span>
+          )}
         </button>
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-sm font-medium text-indigo-600">

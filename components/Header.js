@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import GoogleButton from "@/components/GoogleButton";
+import SubmitButton from "@/components/SubmitButton";
 
 export default function Header({ user }) {
   return (
@@ -20,12 +21,13 @@ export default function Header({ user }) {
                 {user.name || user.email}
               </span>
               <form action={signOutAction}>
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Signing out…"
+                  spinnerSize="xs"
                   className="text-sm font-medium text-slate-500 hover:text-slate-900"
                 >
                   Sign out
-                </button>
+                </SubmitButton>
               </form>
             </>
           ) : (

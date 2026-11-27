@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPoll } from "@/app/actions/polls";
+import SubmitButton from "@/components/SubmitButton";
 
 const TYPES = [
   { value: "SINGLE", label: "Single choice", hint: "Pick one option" },
@@ -297,12 +298,12 @@ export default function CreatePollForm({ error, collections = [] }) {
         ) : null}
       </details>
 
-      <button
-        type="submit"
+      <SubmitButton
+        pendingText="Creating poll…"
         className="w-full rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500"
       >
         Create and share
-      </button>
+      </SubmitButton>
     </form>
   );
 }

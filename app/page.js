@@ -3,6 +3,7 @@ import { createCollection } from "@/app/actions/collections";
 import { createPollFromTemplate } from "@/app/actions/polls";
 import Header from "@/components/Header";
 import PollCard from "@/components/PollCard";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getHomeDTO, getTemplatesDTO } from "@/lib/data";
 
@@ -110,12 +111,12 @@ export default async function Home({ searchParams }) {
                   defaultValue="#6366f1"
                   className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300"
                 />
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Adding…"
                   className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Add collection
-                </button>
+                </SubmitButton>
               </form>
               {data.collections.length === 0 ? (
                 <p className="text-sm text-slate-400">
@@ -155,12 +156,13 @@ export default async function Home({ searchParams }) {
                     <input type="hidden" name="templateId" value={template.id} />
                     <p className="text-sm font-semibold text-slate-900">{template.name}</p>
                     <p className="mt-1 text-xs text-slate-500">{template.type}</p>
-                    <button
-                      type="submit"
+                    <SubmitButton
+                      pendingText="Loading template…"
+                      spinnerSize="xs"
                       className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-800"
                     >
                       Use template →
-                    </button>
+                    </SubmitButton>
                   </form>
                 ))}
               </div>

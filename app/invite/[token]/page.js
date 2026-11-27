@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinWithInvite } from "@/app/actions/privacy";
 import GoogleButton from "@/components/GoogleButton";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getInviteDTO } from "@/lib/data";
 import { hashInviteToken } from "@/lib/invite";
@@ -35,12 +36,12 @@ export default async function InvitePage({ params }) {
           {user ? (
             <form action={joinWithInvite} className="mt-6">
               <input type="hidden" name="token" value={token} />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Joining poll…"
                 className="w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white"
               >
                 Join and view poll
-              </button>
+              </SubmitButton>
             </form>
           ) : (
             <div className="mt-6">

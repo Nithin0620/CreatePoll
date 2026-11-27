@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { castVote } from "@/app/actions/polls";
 import { formatSlot } from "@/lib/datetime";
+import LoadingSpinner from "@/components/LoadingSpinner";
 
 function SubmitButton({ disabled, label }) {
   const { pending } = useFormStatus();
@@ -13,9 +14,17 @@ function SubmitButton({ disabled, label }) {
     <button
       type="submit"
       disabled={disabled || pending}
-      className="mt-6 w-full rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+      aria-busy={pending}
+      className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
     >
-      {pending ? "Submitting…" : label}
+      {pending ? (
+        <>
+          <LoadingSpinner size="sm" />
+          <span>Submitting…</span>
+        </>
+      ) : (
+        label
+      )}
     </button>
   );
 }

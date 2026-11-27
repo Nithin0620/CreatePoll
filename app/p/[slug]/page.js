@@ -13,6 +13,7 @@ import GoogleButton from "@/components/GoogleButton";
 import LiveResults from "@/components/LiveResults";
 import SharePanel from "@/components/SharePanel";
 import VoteForm from "@/components/VoteForm";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollectionsDTO, getPollDTO, getRecurringDTO } from "@/lib/data";
 import { formatSlot } from "@/lib/datetime";
@@ -169,12 +170,12 @@ export default async function PollPage({ params, searchParams }) {
                     placeholder="Poll password"
                     className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm"
                   />
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingText="Verifying…"
                     className="w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white"
                   >
                     Continue
-                  </button>
+                  </SubmitButton>
                 </form>
               </>
             )}
@@ -302,12 +303,12 @@ export default async function PollPage({ params, searchParams }) {
                 placeholder="A missing choice"
                 className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Adding…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Add
-              </button>
+              </SubmitButton>
             </form>
             <p className="mt-2 text-xs text-slate-400">Up to 3 options per person.</p>
           </section>
@@ -357,12 +358,12 @@ export default async function PollPage({ params, searchParams }) {
             <form action={revealPoll} className="flex items-center justify-between gap-3">
               <input type="hidden" name="slug" value={poll.slug} />
               <span className="text-sm text-slate-600">Ready to show the results?</span>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Revealing…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Reveal results
-              </button>
+              </SubmitButton>
             </form>
           </section>
         ) : null}
@@ -372,12 +373,12 @@ export default async function PollPage({ params, searchParams }) {
             <h2 className="text-sm font-semibold text-slate-900">Invite voters</h2>
             <form action={createInvite} className="mt-3">
               <input type="hidden" name="slug" value={poll.slug} />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Creating link…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Create invite link
-              </button>
+              </SubmitButton>
             </form>
             {query.invite ? (
               <input
@@ -399,12 +400,12 @@ export default async function PollPage({ params, searchParams }) {
               <input type="hidden" name="slug" value={poll.slug} />
               <input type="hidden" name="memberId" value={poll.myMemberId} />
               <input type="hidden" name="enabled" value={poll.myReminderOptIn ? "" : "true"} />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Updating…"
                 className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
               >
                 {poll.myReminderOptIn ? "Turn reminders off" : "Turn reminders on"}
-              </button>
+              </SubmitButton>
             </form>
           </section>
         ) : null}
@@ -423,9 +424,13 @@ export default async function PollPage({ params, searchParams }) {
                     <input type="hidden" name="slug" value={poll.slug} />
                     <input type="hidden" name="memberId" value={member.id} />
                     <input type="hidden" name="enabled" value={member.reminderOptIn ? "" : "true"} />
-                    <button type="submit" className="text-xs font-medium text-indigo-600">
+                    <SubmitButton
+                      pendingText="Updating…"
+                      spinnerSize="xs"
+                      className="text-xs font-medium text-indigo-600"
+                    >
                       {member.reminderOptIn ? "Opted in" : "Opted out"}
-                    </button>
+                    </SubmitButton>
                   </form>
                 </li>
               ))}
@@ -461,12 +466,12 @@ export default async function PollPage({ params, searchParams }) {
                   placeholder="Ask a question or share a thought"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
-                <button
-                  type="submit"
+                <SubmitButton
+                  pendingText="Posting…"
                   className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Post comment
-                </button>
+                </SubmitButton>
               </form>
             ) : null}
           </section>
@@ -492,9 +497,13 @@ export default async function PollPage({ params, searchParams }) {
                       <input type="hidden" name="slug" value={poll.slug} />
                       <input type="hidden" name="selectionId" value={answer.id} />
                       <input type="hidden" name="hidden" value="true" />
-                      <button type="submit" className="text-xs font-medium text-red-600">
+                      <SubmitButton
+                        pendingText="Hiding…"
+                        spinnerSize="xs"
+                        className="text-xs font-medium text-red-600"
+                      >
                         Hide
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ))}
@@ -513,9 +522,13 @@ export default async function PollPage({ params, searchParams }) {
                       <input type="hidden" name="slug" value={poll.slug} />
                       <input type="hidden" name="commentId" value={comment.id} />
                       <input type="hidden" name="hidden" value="true" />
-                      <button type="submit" className="text-xs font-medium text-red-600">
+                      <SubmitButton
+                        pendingText="Hiding…"
+                        spinnerSize="xs"
+                        className="text-xs font-medium text-red-600"
+                      >
                         Hide
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ))}
@@ -533,9 +546,13 @@ export default async function PollPage({ params, searchParams }) {
                     <form action={moderateAnswer}>
                       <input type="hidden" name="slug" value={poll.slug} />
                       <input type="hidden" name="selectionId" value={answer.id} />
-                      <button type="submit" className="text-xs font-medium text-indigo-600">
+                      <SubmitButton
+                        pendingText="Restoring…"
+                        spinnerSize="xs"
+                        className="text-xs font-medium text-indigo-600"
+                      >
                         Restore
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ))}
@@ -553,9 +570,13 @@ export default async function PollPage({ params, searchParams }) {
                     <form action={moderateComment}>
                       <input type="hidden" name="slug" value={poll.slug} />
                       <input type="hidden" name="commentId" value={comment.id} />
-                      <button type="submit" className="text-xs font-medium text-indigo-600">
+                      <SubmitButton
+                        pendingText="Restoring…"
+                        spinnerSize="xs"
+                        className="text-xs font-medium text-indigo-600"
+                      >
                         Restore
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ))}
@@ -586,12 +607,12 @@ export default async function PollPage({ params, searchParams }) {
                   </option>
                 ))}
               </select>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Saving…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Save collection
-              </button>
+              </SubmitButton>
             </form>
             <form action={createRecurringPoll} className="mt-5 flex flex-wrap gap-2">
               <input type="hidden" name="slug" value={poll.slug} />
@@ -616,12 +637,12 @@ export default async function PollPage({ params, searchParams }) {
                 <option value="SA">Saturday</option>
                 <option value="SU">Sunday</option>
               </select>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Repeating…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Repeat poll
-              </button>
+              </SubmitButton>
             </form>
             {recurring.length ? (
               <ul className="mt-4 space-y-2">
@@ -636,9 +657,13 @@ export default async function PollPage({ params, searchParams }) {
                     <form action={toggleRecurringPoll}>
                       <input type="hidden" name="slug" value={poll.slug} />
                       <input type="hidden" name="id" value={rule.id} />
-                      <button type="submit" className="font-semibold text-indigo-600">
+                      <SubmitButton
+                        pendingText="Updating…"
+                        spinnerSize="xs"
+                        className="font-semibold text-indigo-600"
+                      >
                         {rule.active ? "Pause" : "Resume"}
-                      </button>
+                      </SubmitButton>
                     </form>
                   </li>
                 ))}
@@ -662,12 +687,12 @@ export default async function PollPage({ params, searchParams }) {
                 <input type="checkbox" name="isPublic" className="rounded border-slate-300" />
                 Share publicly
               </label>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingText="Saving…"
                 className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
               >
                 Save
-              </button>
+              </SubmitButton>
             </form>
           </section>
         ) : null}

@@ -2,6 +2,7 @@ import { createPollFromTemplate } from "@/app/actions/polls";
 import Header from "@/components/Header";
 import CreatePollForm from "@/components/CreatePollForm";
 import GoogleButton from "@/components/GoogleButton";
+import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollectionsDTO, getTemplatesDTO } from "@/lib/data";
 
@@ -49,12 +50,13 @@ export default async function NewPoll({ searchParams }) {
                       <input type="hidden" name="templateId" value={template.id} />
                       <p className="text-sm font-semibold text-slate-900">{template.name}</p>
                       <p className="mt-1 text-xs text-slate-500">{template.type}</p>
-                      <button
-                        type="submit"
+                      <SubmitButton
+                        pendingText="Loading template…"
+                        spinnerSize="xs"
                         className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-800"
                       >
                         Use template →
-                      </button>
+                      </SubmitButton>
                     </form>
                   ))}
                 </div>
