@@ -2,11 +2,16 @@ import Link from "next/link";
 import { createCollection } from "@/app/actions/collections";
 import { createPollFromTemplate } from "@/app/actions/polls";
 import Header from "@/components/Header";
+import LandingPage from "@/components/LandingPage";
 import PollCard from "@/components/PollCard";
 import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getHomeDTO, getTemplatesDTO } from "@/lib/data";
 
+export const metadata = {
+  title: "CreatePoll — Create. Share. Vote. Decide.",
+  description: "Ask once, share one link, and turn real answers into a clear decision.",
+};
 export const instant = false;
 
 function Section({ title, polls, empty, allowDuplicate = false }) {
@@ -28,9 +33,19 @@ function Section({ title, polls, empty, allowDuplicate = false }) {
 
 export default async function Home({ searchParams }) {
   const sessionUser = await getCurrentUser();
-  const user = sessionUser ? { name: sessionUser.name, email: sessionUser.email } : null;
-  const data = await getHomeDTO(sessionUser?.id ?? null);
-  const templates = await getTemplatesDTO(sessionUser?.id ?? null);
+
+  if (!sessionUser) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Header user={null} />
+        <LandingPage />
+      </div>
+    );
+  }
+
+  const user = { name: sessionUser.name, email: sessionUser.email };
+  const data = await getHomeDTO(sessionUser.id);
+  const templates = await getTemplatesDTO(sessionUser.id);
   const { error, collectionCreated, collectionDeleted } = await searchParams;
 
   return (
@@ -52,25 +67,7 @@ export default async function Home({ searchParams }) {
           </p>
         ) : null}
 
-        {!user ? (
-          <div className="mx-auto max-w-xl text-center">
-            <h1 className="text-4xl font-semibold tracking-tight text-slate-900">
-              Create. Share. Vote. Decide.
-            </h1>
-            <p className="mt-4 text-base text-slate-600">
-              A decision starts with one link. No dashboard to learn, no clutter to skip.
-            </p>
-            <div className="mt-8">
-              <Link
-                href="/signin"
-                className="inline-flex rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Get started
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-12">
+        <div className="space-y-12">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Your polls</h1>
@@ -185,8 +182,7 @@ export default async function Home({ searchParams }) {
               polls={data.participated}
               empty="Polls you participate in will appear here."
             />
-          </div>
-        )}
+        </div>
       </main>
     </div>
   );

@@ -6,14 +6,24 @@ import SubmitButton from "@/components/SubmitButton";
 export default function Header({ user }) {
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5">
-        <Link href="/" className="text-lg font-semibold tracking-tight text-slate-900">
-          CreatePoll
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-5">
+        <Link
+          href="/"
+          aria-label="CreatePoll home"
+          className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-slate-950"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950 text-xs font-bold text-lime-300">
+            C
+          </span>
+          <span className="hidden sm:inline">CreatePoll</span>
         </Link>
 
-        <nav className="flex items-center gap-4">
+        <nav className="flex items-center gap-3 sm:gap-4">
           {user ? (
             <>
+              <Link href="/guide" className="text-sm font-medium text-slate-600 hover:text-slate-950">
+                Guide
+              </Link>
               <Link href="/new" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                 New poll
               </Link>
@@ -31,7 +41,12 @@ export default function Header({ user }) {
               </form>
             </>
           ) : (
-            <GoogleButton next="/" label="Sign in" />
+            <>
+              <Link href="/guide" className="text-sm font-medium text-slate-600 hover:text-slate-950">
+                Guide
+              </Link>
+              <GoogleButton next="/" label="Sign in" />
+            </>
           )}
         </nav>
       </div>
