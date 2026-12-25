@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
@@ -39,12 +40,14 @@ export async function setReminderOptIn(formData) {
     where: { id: targetMember.id },
     data: { reminderOptIn: enabled },
   });
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: enabled ? "reminder.opt-in" : "reminder.opt-out",
-    metadata: { memberId: targetMember.id },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: enabled ? "reminder.opt-in" : "reminder.opt-out",
+      metadata: { memberId: targetMember.id },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }

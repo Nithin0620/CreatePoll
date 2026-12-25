@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
@@ -58,7 +59,7 @@ export async function renameCollection(formData) {
   const data = colorInput ? { name, color: parseColor(colorInput) } : { name };
 
   await prisma.collection.update({ where: { id }, data });
-  await writeAuditLog({ actorId: user.id, action: "collection.renamed", metadata: { collectionId: id } });
+  after(() => writeAuditLog({ actorId: user.id, action: "collection.renamed", metadata: { collectionId: id } }));
 
   revalidatePath("/");
   revalidatePath(`/collections/${id}`);
@@ -77,7 +78,7 @@ export async function deleteCollection(formData) {
   if (!collection) redirect("/?error=collection-not-found");
 
   await prisma.collection.delete({ where: { id } });
-  await writeAuditLog({ actorId: user.id, action: "collection.deleted", metadata: { collectionId: id } });
+  after(() => writeAuditLog({ actorId: user.id, action: "collection.deleted", metadata: { collectionId: id } }));
 
   revalidatePath("/");
   redirect("/?collectionDeleted=1");
@@ -110,12 +111,14 @@ export async function setPollCollection(formData) {
     where: { id: poll.id },
     data: { collectionId },
   });
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: "poll.collection-set",
-    metadata: { collectionId },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "poll.collection-set",
+      metadata: { collectionId },
+    }),
+  );
 
   revalidatePath("/");
   revalidatePath(`/p/${slug}`);

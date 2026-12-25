@@ -59,11 +59,21 @@ function CheckIcon() {
 export default function LandingPage() {
   return (
     <main className="overflow-x-hidden bg-white text-slate-900">
-      <section className="border-b border-slate-200 bg-[#f7f5f0]">
-        <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-14 sm:pb-20 sm:pt-16">
+      <section className="relative overflow-hidden border-b border-slate-200 bg-[#f7f5f0]">
+        <div
+          aria-hidden="true"
+          className="animate-gradient-drift pointer-events-none absolute -top-28 -left-24 h-96 w-96 rounded-full bg-gradient-to-br from-indigo-300/35 via-violet-200/25 to-transparent blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="animate-gradient-drift-delayed pointer-events-none absolute -bottom-24 right-0 h-[28rem] w-[28rem] rounded-full bg-gradient-to-tr from-lime-300/45 via-emerald-200/25 to-transparent blur-3xl"
+        />
+
+        <div className="relative mx-auto w-full max-w-6xl px-5 pb-16 pt-14 sm:pb-20 sm:pt-16">
           <div className="grid items-end gap-12 lg:grid-cols-[1.08fr_.92fr]">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+              <p className="inline-flex items-center gap-2 rounded-full border border-slate-300/70 bg-white/70 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-slate-600 backdrop-blur-xs">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                 A quieter way to decide
               </p>
 
@@ -103,12 +113,15 @@ export default function LandingPage() {
             </div>
 
             <div className="relative">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_60px_-35px_rgba(15,23,42,0.45)]">
+              <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-[0_24px_60px_-35px_rgba(15,23,42,0.45)] backdrop-blur-xs transition duration-300 hover:-translate-y-0.5">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
                     Poll · single choice
                   </span>
-                  <span className="text-xs text-slate-400">12 votes</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                    12 votes · live
+                  </span>
                 </div>
 
                 <h2 className="mt-5 text-xl font-semibold leading-snug text-slate-950">
@@ -118,27 +131,38 @@ export default function LandingPage() {
 
                 <div className="mt-5 space-y-2.5">
                   {[
-                    ["Ravi's Kitchen", 7, true],
-                    ["Kiran Cafe", 3, false],
-                    ["The Corner Spot", 2, false],
-                  ].map(([label, votes, winner]) => (
+                    ["Ravi's Kitchen", 7, 58, true],
+                    ["Kiran Cafe", 3, 25, false],
+                    ["The Corner Spot", 2, 17, false],
+                  ].map(([label, votes, pct, winner]) => (
                     <div
                       key={label}
-                      className={`flex items-center justify-between rounded-xl border px-3.5 py-3 ${
+                      className={`relative overflow-hidden rounded-xl border px-3.5 py-3 transition ${
                         winner ? "border-slate-900 bg-slate-50" : "border-slate-200 bg-white"
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
-                        <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                            winner ? "bg-slate-900 text-white" : "border border-slate-300"
-                          }`}
-                        >
-                          {winner ? <CheckIcon /> : null}
+                      <div
+                        aria-hidden="true"
+                        className={`absolute inset-y-0 left-0 transition-all duration-700 ${
+                          winner ? "bg-indigo-500/10" : "bg-slate-200/40"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                      <div className="relative flex items-center justify-between">
+                        <span className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
+                          <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                              winner ? "bg-slate-900 text-white" : "border border-slate-300"
+                            }`}
+                          >
+                            {winner ? <CheckIcon /> : null}
+                          </span>
+                          {label}
                         </span>
-                        {label}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-500">{votes}</span>
+                        <span className="text-xs font-semibold text-slate-600">
+                          {votes} ({pct}%)
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -149,7 +173,7 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="absolute -bottom-6 -left-4 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg sm:block">
+              <div className="animate-float-slow absolute -bottom-6 -left-4 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg sm:block">
                 <p className="font-serif text-sm text-slate-700">“Finally, an answer.”</p>
                 <p className="mt-1 text-xs text-slate-400">— the group chat</p>
               </div>
@@ -190,7 +214,10 @@ export default function LandingPage() {
 
         <div className="mt-12 grid gap-5 lg:grid-cols-3">
           {FLOW.map((item) => (
-            <div key={item.step} className="rounded-3xl border border-slate-200 bg-slate-50 p-7">
+            <div
+              key={item.step}
+              className="rounded-3xl border border-slate-200 bg-slate-50 p-7 transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md"
+            >
               <span className="text-sm font-bold text-indigo-600">{item.step}</span>
               <h3 className="mt-5 text-xl font-semibold text-slate-950">{item.title}</h3>
               <p className="mt-3 text-sm leading-6 text-slate-600">{item.body}</p>
@@ -219,7 +246,10 @@ export default function LandingPage() {
 
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {TYPES.map(([name, hint, example], index) => (
-              <div key={name} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div
+                key={name}
+                className="rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-md"
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-indigo-600">
                     {String(index + 1).padStart(2, "0")}
@@ -234,8 +264,12 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="bg-slate-950 py-24 text-white">
-        <div className="mx-auto grid w-full max-w-6xl gap-12 px-5 lg:grid-cols-[.9fr_1.1fr]">
+      <section className="relative overflow-hidden bg-slate-950 py-24 text-white">
+        <div
+          aria-hidden="true"
+          className="animate-gradient-drift pointer-events-none absolute -top-24 right-10 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl"
+        />
+        <div className="relative mx-auto grid w-full max-w-6xl gap-12 px-5 lg:grid-cols-[.9fr_1.1fr]">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-lime-300">Control panel</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">

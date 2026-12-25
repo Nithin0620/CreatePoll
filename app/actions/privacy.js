@@ -3,10 +3,12 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import { canAccessPoll, isRestrictedMember, passwordCookieName } from "@/lib/access";
 import { writeAuditLog } from "@/lib/audit";
+import { sendInviteEmail } from "@/lib/email";
 import { createInviteToken, hashInviteToken } from "@/lib/invite";
 import { verifyPassword } from "@/lib/password";
 import { createSignedValue } from "@/lib/signed-cookie";
@@ -47,7 +49,7 @@ export async function verifyPollPassword(formData) {
     path: "/",
   });
 
-  await writeAuditLog({ pollId: poll.id, actorId: userId, action: "password.verified" });
+  after(() => writeAuditLog({ pollId: poll.id, actorId: userId, action: "password.verified" }));
 
   revalidatePath(`/p/${slug}`);
   redirect(`/p/${slug}`);
@@ -56,10 +58,16 @@ export async function verifyPollPassword(formData) {
 export async function createInvite(formData) {
   const user = await requireUser();
   const slug = String(formData.get("slug") ?? "");
+  const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+  const email = rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : null;
+
+  if (rawEmail && !email) {
+    redirect(`/p/${slug}?error=${encodeURIComponent("Enter a valid email address.")}`);
+  }
 
   const poll = await prisma.poll.findUnique({
     where: { slug },
-    select: { id: true, creatorId: true },
+    select: { id: true, creatorId: true, question: true },
   });
 
   if (!poll || poll.creatorId !== user.id) {
@@ -71,12 +79,28 @@ export async function createInvite(formData) {
     data: {
       pollId: poll.id,
       tokenHash: hashInviteToken(token),
+      email,
       createdById: user.id,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
 
-  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "invite.created" });
+  after(async () => {
+    await writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "invite.created",
+      metadata: email ? { email } : null,
+    });
+    if (email) {
+      await sendInviteEmail({
+        email,
+        question: poll.question,
+        token,
+        creatorName: user.name || user.email,
+      }).catch((err) => console.warn("[invite-email]", err?.message));
+    }
+  });
 
   revalidatePath(`/p/${slug}`);
   redirect(`/p/${slug}?invite=${encodeURIComponent(token)}`);
@@ -100,12 +124,14 @@ export async function revokeInvite(formData) {
     where: { id: inviteId, pollId: poll.id, usedAt: null },
   });
 
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: "invite.revoked",
-    metadata: { inviteId },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "invite.revoked",
+      metadata: { inviteId },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }
@@ -135,7 +161,7 @@ export async function joinWithInvite(formData) {
     }),
   ]);
 
-  await writeAuditLog({ pollId: invite.pollId, actorId: user.id, action: "invite.accepted" });
+  after(() => writeAuditLog({ pollId: invite.pollId, actorId: user.id, action: "invite.accepted" }));
 
   revalidatePath(`/p/${invite.poll.slug}`);
   redirect(`/p/${invite.poll.slug}?joined=1`);
@@ -256,7 +282,7 @@ export async function revealPoll(formData) {
     data: { resultsRevealedAt: new Date() },
   });
 
-  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "results.revealed" });
+  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "results.revealed" }));
 
   revalidatePath(`/p/${slug}`);
 }

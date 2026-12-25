@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
@@ -36,12 +37,14 @@ export async function createRecurringPoll(formData) {
   await prisma.recurringPoll.create({
     data: { sourcePollId: poll.id, rrule, nextRunAt },
   });
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: "recurring.created",
-    metadata: { rrule },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "recurring.created",
+      metadata: { rrule },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }
@@ -64,12 +67,14 @@ export async function toggleRecurringPoll(formData) {
     where: { id },
     data: { active: !rule.active },
   });
-  await writeAuditLog({
-    pollId: rule.sourcePollId,
-    actorId: user.id,
-    action: rule.active ? "recurring.paused" : "recurring.resumed",
-    metadata: { recurringId: id },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: rule.sourcePollId,
+      actorId: user.id,
+      action: rule.active ? "recurring.paused" : "recurring.resumed",
+      metadata: { recurringId: id },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }

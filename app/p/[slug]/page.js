@@ -2,7 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { setReminderOptIn } from "@/app/actions/reminders";
-import { addComment, addOption, verifyPollPassword } from "@/app/actions/privacy";
+import { addOption, verifyPollPassword } from "@/app/actions/privacy";
 import { changeVote } from "@/app/actions/polls";
 import Countdown from "@/components/Countdown";
 import CreatorPanel from "@/components/CreatorPanel";
@@ -10,6 +10,8 @@ import GoogleButton from "@/components/GoogleButton";
 import Header from "@/components/Header";
 import LiveResults from "@/components/LiveResults";
 import LocalSlot from "@/components/LocalSlot";
+import NoticeBanner from "@/components/NoticeBanner";
+import PollDiscussion from "@/components/PollDiscussion";
 import SharePanel from "@/components/SharePanel";
 import VoteForm from "@/components/VoteForm";
 import SubmitButton from "@/components/SubmitButton";
@@ -140,7 +142,7 @@ export default async function PollPage({ params, searchParams }) {
         <Header user={headerUser} />
         <main className="px-5 py-10">
           <div className="mx-auto w-full max-w-xl space-y-6">
-            {notice ? <p className={isError ? errorClass : noticeClass}>{notice}</p> : null}
+            <NoticeBanner message={notice} isError={isError} />
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -202,7 +204,7 @@ export default async function PollPage({ params, searchParams }) {
             </span>
           </div>
 
-        {notice ? <p className={isError ? errorClass : noticeClass}>{notice}</p> : null}
+        <NoticeBanner message={notice} isError={isError} />
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -388,44 +390,11 @@ export default async function PollPage({ params, searchParams }) {
           </section>
         ) : null}
 
-        {poll.comments.length || poll.canComment ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <h2 className="text-sm font-semibold text-slate-900">Discussion</h2>
-            {poll.comments.length ? (
-              <ul className="mt-4 space-y-3">
-                {poll.comments.map((comment) => (
-                  <li key={comment.id} className="rounded-lg bg-slate-50 px-3 py-2">
-                    <div className="text-xs font-medium text-slate-500">
-                      {comment.authorLabel}
-                    </div>
-                    <p className="mt-1 text-sm text-slate-800">{comment.body}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-slate-400">No comments yet.</p>
-            )}
-            {poll.canComment ? (
-              <form action={addComment} className="mt-4 space-y-2">
-                <input type="hidden" name="slug" value={poll.slug} />
-                <textarea
-                  name="body"
-                  required
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Ask a question or share a thought"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <SubmitButton
-                  pendingText="Posting…"
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-                >
-                  Post comment
-                </SubmitButton>
-              </form>
-            ) : null}
-          </section>
-        ) : null}
+        <PollDiscussion
+          slug={poll.slug}
+          comments={poll.comments}
+          canComment={poll.canComment}
+        />
 
         {poll.isCreator ? (
           <CreatorPanel

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { setPollCollection } from "@/app/actions/collections";
 import { moderateAnswer, moderateComment } from "@/app/actions/moderation";
 import { closePoll, deletePoll, editPoll, reopenPoll } from "@/app/actions/polls";
@@ -10,6 +10,16 @@ import { createRecurringPoll, toggleRecurringPoll } from "@/app/actions/recurrin
 import { setReminderOptIn } from "@/app/actions/reminders";
 import { saveTemplate } from "@/app/actions/templates";
 import SubmitButton from "@/components/SubmitButton";
+
+const emptySubscribe = () => () => {};
+
+function toLocalInputValue(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
 
 export default function CreatorPanel({
   poll,
@@ -20,6 +30,14 @@ export default function CreatorPanel({
 }) {
   const [tab, setTab] = useState(inviteToken ? "invites" : "controls");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [optimisticStatus, setOptimisticStatus] = useState(poll.status);
+  const timezoneOffset = useSyncExternalStore(
+    emptySubscribe,
+    () => new Date().getTimezoneOffset(),
+    () => 0,
+  );
+  const canEditOptions =
+    poll.totalVotes === 0 && ["SINGLE", "MULTIPLE", "RANKED", "RATING"].includes(poll.type);
 
   const hasModerationItems =
     poll.answers.length > 0 ||
@@ -85,32 +103,95 @@ export default function CreatorPanel({
             </form>
           ) : null}
 
-          <form action={editPoll} className="flex flex-col gap-2 sm:flex-row">
+          <form action={editPoll} className="space-y-3">
             <input type="hidden" name="slug" value={poll.slug} />
-            <input
-              name="question"
-              required
-              minLength={3}
-              maxLength={200}
-              defaultValue={poll.question}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <input type="hidden" name="timezoneOffsetMinutes" value={timezoneOffset} />
+            <div>
+              <label htmlFor="edit-question" className="mb-1 block text-xs font-medium text-slate-600">
+                Question
+              </label>
+              <input
+                id="edit-question"
+                name="question"
+                required
+                minLength={3}
+                maxLength={200}
+                defaultValue={poll.question}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="edit-closesAt" className="mb-1 block text-xs font-medium text-slate-600">
+                  Closes at
+                </label>
+                <input
+                  id="edit-closesAt"
+                  name="closesAt"
+                  type="datetime-local"
+                  defaultValue={toLocalInputValue(poll.closesAt)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-quorum" className="mb-1 block text-xs font-medium text-slate-600">
+                  Minimum votes (quorum)
+                </label>
+                <input
+                  id="edit-quorum"
+                  name="quorum"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  defaultValue={poll.quorum ?? 1}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            {canEditOptions ? (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-600">
+                  Options (editable before the first vote)
+                </p>
+                {poll.options.map((option, index) => (
+                  <input
+                    key={option.id}
+                    name="options"
+                    defaultValue={option.label}
+                    required
+                    maxLength={120}
+                    placeholder={`Option ${index + 1}`}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                ))}
+              </div>
+            ) : null}
             <SubmitButton
               pendingText="Saving…"
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
             >
-              Save question
+              Save changes
             </SubmitButton>
           </form>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <form action={poll.status === "OPEN" ? closePoll : reopenPoll}>
+            <form
+              action={async (formData) => {
+                const nextStatus = optimisticStatus === "OPEN" ? "CLOSED" : "OPEN";
+                setOptimisticStatus(nextStatus);
+                if (nextStatus === "CLOSED") {
+                  await closePoll(formData);
+                } else {
+                  await reopenPoll(formData);
+                }
+              }}
+            >
               <input type="hidden" name="slug" value={poll.slug} />
               <SubmitButton
-                pendingText={poll.status === "OPEN" ? "Closing…" : "Reopening…"}
+                pendingText={optimisticStatus === "OPEN" ? "Closing…" : "Reopening…"}
                 className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                {poll.status === "OPEN" ? "Close poll early" : "Reopen poll"}
+                {optimisticStatus === "OPEN" ? "Close poll early" : "Reopen poll"}
               </SubmitButton>
             </form>
 
@@ -149,8 +230,14 @@ export default function CreatorPanel({
 
       {tab === "invites" ? (
         <div className="mt-5 space-y-4">
-          <form action={createInvite}>
+          <form action={createInvite} className="flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="slug" value={poll.slug} />
+            <input
+              name="email"
+              type="email"
+              placeholder="Optional: email to send invite directly"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
             <SubmitButton
               pendingText="Creating link…"
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"

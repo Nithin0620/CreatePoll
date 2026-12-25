@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import { canAccessPoll } from "@/lib/access";
@@ -48,7 +49,7 @@ async function createUniquePoll(data, baseValue = data.question) {
     try {
       return await prisma.poll.create({
         data: { ...data, slug },
-        select: { slug: true },
+        select: { id: true, slug: true },
       });
     } catch (error) {
       if (error.code !== "P2002") throw error;
@@ -154,13 +155,7 @@ export async function createPoll(formData) {
     redirect(`/new?error=${encodeURIComponent(error.message)}`);
   }
 
-  const created = await prisma.poll.findUnique({
-    where: { slug: poll.slug },
-    select: { id: true },
-  });
-  if (created) {
-    await writeAuditLog({ pollId: created.id, actorId: user.id, action: "poll.created" });
-  }
+  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.created" }));
 
   revalidatePath("/");
   redirect(`/p/${poll.slug}?created=1`);
@@ -368,12 +363,14 @@ async function submitBallot(formData, changing) {
     });
   }
 
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user?.id ?? null,
-    action: existing ? "ballot.changed" : "ballot.cast",
-    metadata: user?.id ? null : { guest: true },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user?.id ?? null,
+      action: existing ? "ballot.changed" : "ballot.cast",
+      metadata: user?.id ? null : { guest: true },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
@@ -460,7 +457,7 @@ export async function closePoll(formData) {
     await finalizePollDecisions();
   }
 
-  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.closed" });
+  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.closed" }));
 
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
@@ -489,7 +486,7 @@ export async function reopenPoll(formData) {
     },
   });
 
-  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.reopened" });
+  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.reopened" }));
 
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
@@ -501,7 +498,12 @@ export async function editPoll(formData) {
 
   const poll = await prisma.poll.findUnique({
     where: { slug },
-    select: { id: true, creatorId: true },
+    select: {
+      id: true,
+      creatorId: true,
+      type: true,
+      _count: { select: { ballots: true } },
+    },
   });
 
   if (!poll || poll.creatorId !== user.id) {
@@ -510,25 +512,57 @@ export async function editPoll(formData) {
 
   let question;
   let closesAt;
+  let quorum;
+  let nextOptions = null;
+  const rawOptions = formData.getAll("options");
+
   try {
     question = validateQuestion(formData.get("question"));
     const offsetMinutes = parseTimezoneOffset(formData.get("timezoneOffsetMinutes"));
     closesAt = parseClosingDate(formData.get("closesAt"), offsetMinutes);
+    quorum = parseQuorum(formData.get("quorum"));
+
+    if (
+      rawOptions.length > 0 &&
+      ["SINGLE", "MULTIPLE", "RANKED", "RATING"].includes(poll.type) &&
+      poll._count.ballots === 0
+    ) {
+      nextOptions = validateOptions(rawOptions, poll.type);
+    }
   } catch (error) {
     redirect(`/p/${slug}?error=${encodeURIComponent(error.message)}`);
   }
 
-  await prisma.poll.update({
-    where: { id: poll.id },
-    data: { question, closesAt },
-  });
+  if (nextOptions) {
+    await prisma.$transaction([
+      prisma.poll.update({
+        where: { id: poll.id },
+        data: { question, closesAt, quorum },
+      }),
+      prisma.pollOption.deleteMany({ where: { pollId: poll.id } }),
+      prisma.pollOption.createMany({
+        data: nextOptions.map((label, position) => ({
+          pollId: poll.id,
+          label,
+          position,
+        })),
+      }),
+    ]);
+  } else {
+    await prisma.poll.update({
+      where: { id: poll.id },
+      data: { question, closesAt, quorum },
+    });
+  }
 
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: "poll.edited",
-    metadata: { question },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "poll.edited",
+      metadata: { question, quorum, optionsUpdated: Boolean(nextOptions) },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");

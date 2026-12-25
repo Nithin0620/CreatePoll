@@ -29,3 +29,38 @@ input[type="color"],
 [role="button"]:not([aria-disabled="true"]) {
   cursor: pointer;
 }
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes gradient-drift {
+  0%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(24px, -18px) scale(1.06);
+  }
+  66% {
+    transform: translate(-18px, 14px) scale(0.96);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+
+.animate-gradient-drift {
+  animation: gradient-drift 14s ease-in-out infinite;
+}
+
+.animate-gradient-drift-delayed {
+  animation: gradient-drift 18s ease-in-out infinite reverse;
+}

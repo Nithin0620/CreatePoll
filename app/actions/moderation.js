@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
@@ -33,12 +34,14 @@ export async function moderateComment(formData) {
     where: { id: comment.id },
     data: { isHidden: hidden },
   });
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: hidden ? "comment.hidden" : "comment.restored",
-    metadata: { commentId: comment.id },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: hidden ? "comment.hidden" : "comment.restored",
+      metadata: { commentId: comment.id },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }
@@ -69,12 +72,14 @@ export async function moderateAnswer(formData) {
     where: { id: selection.id },
     data: { isHidden: hidden },
   });
-  await writeAuditLog({
-    pollId: poll.id,
-    actorId: user.id,
-    action: hidden ? "answer.hidden" : "answer.restored",
-    metadata: { selectionId: selection.id },
-  });
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: hidden ? "answer.hidden" : "answer.restored",
+      metadata: { selectionId: selection.id },
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
 }

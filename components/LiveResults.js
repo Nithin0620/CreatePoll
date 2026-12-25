@@ -25,23 +25,19 @@ export default function LiveResults({
   const max = Math.max(1, ...results.map(metric));
 
   useEffect(() => {
-    if (isClosed) return;
+    if (isClosed || typeof EventSource === "undefined") return;
     let active = true;
+    const source = new EventSource(`/api/polls/${slug}/stream`);
 
-    async function refresh() {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-        return;
-      }
+    source.onmessage = (event) => {
+      if (!active) return;
 
       try {
-        const response = await fetch(`/api/polls/${slug}/results`, { cache: "no-store" });
-        if (!response.ok) return;
-
-        const data = await response.json();
-        if (!active) return;
+        const data = JSON.parse(event.data);
 
         if (data.status === "CLOSED") {
           setIsClosed(true);
+          source.close();
         }
 
         if (!data.revealed) {
@@ -58,12 +54,15 @@ export default function LiveResults({
       } catch {
         return;
       }
-    }
+    };
 
-    const interval = setInterval(refresh, 5000);
+    source.onerror = () => {
+      if (!active) source.close();
+    };
+
     return () => {
       active = false;
-      clearInterval(interval);
+      source.close();
     };
   }, [slug, isClosed]);
 
