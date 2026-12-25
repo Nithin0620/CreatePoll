@@ -47,6 +47,9 @@ const messages = {
   recurringUpdated: "Recurring schedule updated.",
   collectionUpdated: "Collection updated.",
   moderated: "Moderation saved.",
+  emailSent: "Invite email sent.",
+  emailSkipped: "Invite link created (email skipped — RESEND_API_KEY not set on server).",
+  emailFailed: "Invite link created, but sending the email failed.",
   "rate-limited": "Too many attempts. Please wait a moment and try again.",
   "captcha-failed": "Please complete the verification and try again.",
   duplicate: "You have already voted in this poll.",
@@ -121,9 +124,12 @@ export default async function PollPage({ params, searchParams }) {
     (query.recurringCreated ? messages.recurringCreated : null) ||
     (query.recurringUpdated ? messages.recurringUpdated : null) ||
     (query.collectionUpdated ? messages.collectionUpdated : null) ||
-    (query.moderated ? messages.moderated : null);
+    (query.moderated ? messages.moderated : null) ||
+    (query.emailSent ? messages.emailSent : null) ||
+    (query.emailSkipped ? messages.emailSkipped : null) ||
+    (query.emailFailed ? messages.emailFailed : null);
 
-  const isError = Boolean(query.error);
+  const isError = Boolean(query.error || query.emailFailed);
   const needsSignIn = poll.requireSignIn || poll.visibility === "RESTRICTED";
   const canGuestVote = !needsSignIn && !user;
   const canVote = (Boolean(user) || canGuestVote) && !hasVoted && poll.status === "OPEN";

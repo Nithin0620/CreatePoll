@@ -11,6 +11,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { sendInviteEmail } from "@/lib/email";
 import { createInviteToken, hashInviteToken } from "@/lib/invite";
 import { verifyPassword } from "@/lib/password";
+import { notifyPollResultsPublished } from "@/lib/results-notify";
 import { createSignedValue } from "@/lib/signed-cookie";
 import { validateSingleOption } from "@/lib/validation";
 
@@ -85,25 +86,33 @@ export async function createInvite(formData) {
     },
   });
 
-  after(async () => {
-    await writeAuditLog({
-      pollId: poll.id,
-      actorId: user.id,
-      action: "invite.created",
-      metadata: email ? { email } : null,
-    });
-    if (email) {
-      await sendInviteEmail({
+  let emailStatus = "";
+  if (email) {
+    try {
+      const result = await sendInviteEmail({
         email,
         question: poll.question,
         token,
         creatorName: user.name || user.email,
-      }).catch((err) => console.warn("[invite-email]", err?.message));
+      });
+      emailStatus = result.delivered ? "&emailSent=1" : "&emailSkipped=1";
+    } catch (err) {
+      console.warn("[invite-email]", err?.message);
+      emailStatus = "&emailFailed=1";
     }
-  });
+  }
+
+  after(() =>
+    writeAuditLog({
+      pollId: poll.id,
+      actorId: user.id,
+      action: "invite.created",
+      metadata: email ? { email } : null,
+    }),
+  );
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?invite=${encodeURIComponent(token)}`);
+  redirect(`/p/${slug}?invite=${encodeURIComponent(token)}${emailStatus}`);
 }
 
 export async function revokeInvite(formData) {
@@ -282,7 +291,12 @@ export async function revealPoll(formData) {
     data: { resultsRevealedAt: new Date() },
   });
 
-  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "results.revealed" }));
+  after(async () => {
+    await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "results.revealed" });
+    await notifyPollResultsPublished(poll.id).catch((err) =>
+      console.warn("[results-email]", err?.message),
+    );
+  });
 
   revalidatePath(`/p/${slug}`);
 }

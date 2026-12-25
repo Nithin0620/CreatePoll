@@ -16,6 +16,7 @@ import { finalizePollDecisions } from "@/lib/decision-service";
 import { formatSlot } from "@/lib/datetime";
 import { hashInviteToken } from "@/lib/invite";
 import { hashPassword } from "@/lib/password";
+import { notifyPollResultsPublished } from "@/lib/results-notify";
 import { createSignedValue, readSignedValue } from "@/lib/signed-cookie";
 import { slugify, withSuffix } from "@/lib/slug";
 import { templateOptions, templateSlots } from "@/lib/templates";
@@ -457,7 +458,12 @@ export async function closePoll(formData) {
     await finalizePollDecisions();
   }
 
-  after(() => writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.closed" }));
+  after(async () => {
+    await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.closed" });
+    await notifyPollResultsPublished(poll.id).catch((err) =>
+      console.warn("[results-email]", err?.message),
+    );
+  });
 
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
