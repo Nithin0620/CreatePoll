@@ -82,6 +82,34 @@ export async function createInvite(formData) {
   redirect(`/p/${slug}?invite=${encodeURIComponent(token)}`);
 }
 
+export async function revokeInvite(formData) {
+  const user = await requireUser();
+  const slug = String(formData.get("slug") ?? "");
+  const inviteId = String(formData.get("inviteId") ?? "");
+
+  const poll = await prisma.poll.findUnique({
+    where: { slug },
+    select: { id: true, creatorId: true },
+  });
+
+  if (!poll || poll.creatorId !== user.id) {
+    redirect(`/p/${slug}?error=unauthorized`);
+  }
+
+  await prisma.pollInvite.deleteMany({
+    where: { id: inviteId, pollId: poll.id, usedAt: null },
+  });
+
+  await writeAuditLog({
+    pollId: poll.id,
+    actorId: user.id,
+    action: "invite.revoked",
+    metadata: { inviteId },
+  });
+
+  revalidatePath(`/p/${slug}`);
+}
+
 export async function joinWithInvite(formData) {
   const user = await requireUser();
   const token = String(formData.get("token") ?? "");

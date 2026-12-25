@@ -18,7 +18,7 @@ export default async function NewPoll({ searchParams }) {
   ]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f7f5f0]">
       <Header user={user} />
 
       <main className="mx-auto w-full max-w-5xl px-5 py-12">

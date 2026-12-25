@@ -8,12 +8,12 @@ import { getCollectionsDTO, getHistoryDTO } from "@/lib/data";
 export const instant = false;
 
 export default async function HistoryPage({ searchParams }) {
-  const { collectionId = "" } = await searchParams;
+  const { collectionId = "", mode = "all" } = await searchParams;
   const sessionUser = await getCurrentUser();
 
   if (!sessionUser) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen bg-[#f7f5f0]">
         <Header user={null} />
         <main className="mx-auto w-full max-w-xl px-5 py-12">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
@@ -30,11 +30,11 @@ export default async function HistoryPage({ searchParams }) {
   const user = { name: sessionUser.name, email: sessionUser.email };
   const [collections, decisions] = await Promise.all([
     getCollectionsDTO(sessionUser.id),
-    getHistoryDTO(sessionUser.id, collectionId),
+    getHistoryDTO(sessionUser.id, collectionId, mode),
   ]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f7f5f0]">
       <Header user={user} />
       <main className="mx-auto w-full max-w-5xl space-y-8 px-5 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -63,6 +63,16 @@ export default async function HistoryPage({ searchParams }) {
                 {collection.name}
               </option>
             ))}
+          </select>
+          <select
+            id="mode"
+            name="mode"
+            defaultValue={mode}
+            aria-label="Poll filter"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="all">All closed polls</option>
+            <option value="decisions">Recorded decisions only</option>
           </select>
           <SubmitButton
             pendingText="Filtering…"

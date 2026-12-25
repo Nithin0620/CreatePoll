@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { createCollection } from "@/app/actions/collections";
+import DashboardPolls from "@/components/DashboardPolls";
 import Header from "@/components/Header";
 import LandingPage from "@/components/LandingPage";
-import PollCard from "@/components/PollCard";
 import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getHomeDTO, getTemplatesDTO } from "@/lib/data";
@@ -12,23 +12,6 @@ export const metadata = {
   description: "Ask once, share one link, and turn real answers into a clear decision.",
 };
 export const instant = false;
-
-function Section({ title, polls, empty, allowDuplicate = false }) {
-  return (
-    <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
-      {polls.length === 0 ? (
-        <p className="text-sm text-slate-400">{empty}</p>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {polls.map((poll) => (
-            <PollCard key={poll.id} poll={poll} allowDuplicate={allowDuplicate} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
 
 export default async function Home({ searchParams }) {
   const sessionUser = await getCurrentUser();
@@ -51,7 +34,7 @@ export default async function Home({ searchParams }) {
   const { error, collectionCreated, collectionDeleted, pollDeleted } = resolvedSearchParams;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f7f5f0]">
       <Header user={user} />
 
       <main className="mx-auto w-full max-w-5xl px-5 py-12">
@@ -96,65 +79,74 @@ export default async function Home({ searchParams }) {
               </div>
             </div>
 
-            <section className="space-y-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-                Collections
-              </h2>
-              <form action={createCollection} className="flex flex-wrap gap-2">
-                <input
-                  name="name"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  placeholder="New collection name"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  name="color"
-                  type="color"
-                  defaultValue="#6366f1"
-                  className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300"
-                />
-                <SubmitButton
-                  pendingText="Adding…"
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-                >
-                  Add collection
-                </SubmitButton>
-              </form>
-              {data.collections.length === 0 ? (
-                <p className="text-sm text-slate-400">
-                  Collections group related polls on your dashboard.
-                </p>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-3">
-                  {data.collections.map((collection) => (
-                    <Link
-                      key={collection.id}
-                      href={`/collections/${collection.id}`}
-                      className="rounded-xl border border-slate-200 bg-white p-4"
-                    >
-                      <span
-                        className="mr-2 inline-block h-3 w-3 rounded-full"
-                        style={{ backgroundColor: collection.color }}
-                      />
-                      <span className="text-sm font-semibold text-slate-900">{collection.name}</span>
-                      <p className="mt-1 text-xs text-slate-500">{collection.pollCount} polls</p>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
+            <DashboardPolls
+              active={data.active}
+              closed={data.closed}
+              participated={data.participated}
+              collections={data.collections}
+            />
 
-            <section className="space-y-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-                Start from a template
-              </h2>
-              <div className="grid gap-3 md:grid-cols-3">
+            <details className="rounded-2xl border border-slate-200 bg-white p-5">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                Collections ({data.collections.length})
+              </summary>
+              <div className="mt-4 space-y-4">
+                <form action={createCollection} className="flex flex-wrap gap-2">
+                  <input
+                    name="name"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    placeholder="New collection name"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    name="color"
+                    type="color"
+                    defaultValue="#6366f1"
+                    className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300"
+                  />
+                  <SubmitButton
+                    pendingText="Adding…"
+                    className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Add collection
+                  </SubmitButton>
+                </form>
+                {data.collections.length === 0 ? (
+                  <p className="text-sm text-slate-400">
+                    Collections group related polls on your dashboard.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {data.collections.map((collection) => (
+                      <Link
+                        key={collection.id}
+                        href={`/collections/${collection.id}`}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-4 hover:border-slate-300"
+                      >
+                        <span
+                          className="mr-2 inline-block h-3 w-3 rounded-full"
+                          style={{ backgroundColor: collection.color }}
+                        />
+                        <span className="text-sm font-semibold text-slate-900">{collection.name}</span>
+                        <p className="mt-1 text-xs text-slate-500">{collection.pollCount} polls</p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </details>
+
+            <details className="rounded-2xl border border-slate-200 bg-white p-5">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                Start from a template ({templates.length})
+              </summary>
+              <div className="mt-4 grid gap-3 md:grid-cols-3">
                 {templates.map((template) => (
                   <div
                     key={template.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4"
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
                   >
                     <p className="text-sm font-semibold text-slate-900">{template.name}</p>
                     <p className="mt-1 text-xs text-slate-500">{template.type}</p>
@@ -167,25 +159,7 @@ export default async function Home({ searchParams }) {
                   </div>
                 ))}
               </div>
-            </section>
-
-            <Section
-              title="Active polls"
-              polls={data.active}
-              empty="No active polls. Create one in ten seconds."
-              allowDuplicate
-            />
-            <Section
-              title="Recently closed"
-              polls={data.closed}
-              empty="Closed polls will appear here."
-              allowDuplicate
-            />
-            <Section
-              title="Polls you voted in"
-              polls={data.participated}
-              empty="Polls you participate in will appear here."
-            />
+            </details>
         </div>
       </main>
     </div>

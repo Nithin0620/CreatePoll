@@ -20,8 +20,8 @@ const FLOW = [
   {
     step: "02",
     title: "Send the link",
-    body: "Share one link anywhere. Copy it, scan the QR code, or use the ready-made preview.",
-    detail: "No voter signup form.",
+    body: "Share one link anywhere. Copy it, scan the QR code, or let guests vote on public polls.",
+    detail: "Optional guest voting.",
   },
   {
     step: "03",

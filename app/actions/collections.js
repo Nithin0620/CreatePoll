@@ -54,7 +54,10 @@ export async function renameCollection(formData) {
     redirect(`/collections/${id}?error=${encodeURIComponent(error.message)}`);
   }
 
-  await prisma.collection.update({ where: { id }, data: { name } });
+  const colorInput = formData.get("color");
+  const data = colorInput ? { name, color: parseColor(colorInput) } : { name };
+
+  await prisma.collection.update({ where: { id }, data });
   await writeAuditLog({ actorId: user.id, action: "collection.renamed", metadata: { collectionId: id } });
 
   revalidatePath("/");

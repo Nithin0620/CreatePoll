@@ -13,7 +13,7 @@ export default async function AuditPage({ params }) {
 
   if (!sessionUser) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen bg-[#f7f5f0]">
         <Header user={null} />
         <main className="mx-auto w-full max-w-xl px-5 py-12">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
@@ -34,7 +34,7 @@ export default async function AuditPage({ params }) {
   const user = { name: sessionUser.name, email: sessionUser.email };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f7f5f0]">
       <Header user={user} />
       <main className="mx-auto w-full max-w-3xl space-y-8 px-5 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">

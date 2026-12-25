@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinWithInvite } from "@/app/actions/privacy";
 import GoogleButton from "@/components/GoogleButton";
+import Header from "@/components/Header";
 import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getInviteDTO } from "@/lib/data";
@@ -16,15 +16,14 @@ export default async function InvitePage({ params }) {
   if (!invite) notFound();
 
   const user = await getCurrentUser();
+  const headerUser = user ? { name: user.name, email: user.email } : null;
 
   return (
-    <main className="min-h-screen bg-slate-50 px-5 py-10">
-      <div className="mx-auto w-full max-w-xl space-y-6">
-        <Link href="/" className="text-sm font-semibold tracking-tight text-slate-900">
-          CreatePoll
-        </Link>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="min-h-screen bg-[#f7f5f0]">
+      <Header user={headerUser} />
+      <main className="px-5 py-10">
+        <div className="mx-auto w-full max-w-xl space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <span className="text-xs font-medium text-indigo-700">Invitation</span>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
             {invite.question}
@@ -49,7 +48,8 @@ export default async function InvitePage({ params }) {
             </div>
           )}
         </section>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }
