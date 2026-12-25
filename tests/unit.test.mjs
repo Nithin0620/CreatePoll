@@ -18,8 +18,10 @@ import {
   parseClosingDate,
   parseMaxSelections,
   parsePassword,
+  parseQuorum,
   parseRevealCondition,
   parseScaleMax,
+  parseTimezoneOffset,
   parseVisibility,
   validateOptions,
   validateQuestion,
@@ -346,4 +348,19 @@ test("reveal rules respect gating", () => {
     true,
   );
   assert.equal(shouldRevealResults({ ...base, hideResults: false }, 0, 0), true);
+});
+
+test("quorum and timezone offset parse and shift slots accurately", () => {
+  assert.equal(parseQuorum(""), 1);
+  assert.equal(parseQuorum("5"), 5);
+  assert.throws(() => parseQuorum("0"), /between 1 and 10,000/);
+
+  assert.equal(parseTimezoneOffset("-330"), -330);
+  assert.equal(parseTimezoneOffset("9999"), 0);
+
+  const slots = validateSlotValues(["2026-12-01T15:30", "2026-12-02T15:30"], "DATE_TIME", -330);
+  assert.equal(slots[0].start, "2026-12-01T10:00:00.000Z");
+
+  const closeDate = parseClosingDate("2027-01-01T15:30", -330);
+  assert.equal(closeDate.toISOString(), "2027-01-01T10:00:00.000Z");
 });

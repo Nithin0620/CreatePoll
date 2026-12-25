@@ -4,9 +4,9 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser, requireUser } from "@/lib/auth";
 import { canAccessPoll, isRestrictedMember, passwordCookieName } from "@/lib/access";
-import { getCurrentUser } from "@/lib/auth";
+import { writeAuditLog } from "@/lib/audit";
 import { createInviteToken, hashInviteToken } from "@/lib/invite";
 import { verifyPassword } from "@/lib/password";
 import { createSignedValue } from "@/lib/signed-cookie";
@@ -47,6 +47,8 @@ export async function verifyPollPassword(formData) {
     path: "/",
   });
 
+  await writeAuditLog({ pollId: poll.id, actorId: userId, action: "password.verified" });
+
   revalidatePath(`/p/${slug}`);
   redirect(`/p/${slug}`);
 }
@@ -73,6 +75,8 @@ export async function createInvite(formData) {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
+
+  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "invite.created" });
 
   revalidatePath(`/p/${slug}`);
   redirect(`/p/${slug}?invite=${encodeURIComponent(token)}`);
@@ -102,6 +106,8 @@ export async function joinWithInvite(formData) {
       data: { usedAt: new Date() },
     }),
   ]);
+
+  await writeAuditLog({ pollId: invite.pollId, actorId: user.id, action: "invite.accepted" });
 
   revalidatePath(`/p/${invite.poll.slug}`);
   redirect(`/p/${invite.poll.slug}?joined=1`);
@@ -159,7 +165,6 @@ export async function addOption(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?optionAdded=1`);
 }
 
 export async function addComment(formData) {
@@ -203,7 +208,6 @@ export async function addComment(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?commentAdded=1`);
 }
 
 export async function revealPoll(formData) {
@@ -224,6 +228,7 @@ export async function revealPoll(formData) {
     data: { resultsRevealedAt: new Date() },
   });
 
+  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "results.revealed" });
+
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?revealed=1`);
 }

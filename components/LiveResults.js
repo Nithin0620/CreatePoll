@@ -19,20 +19,30 @@ export default function LiveResults({
   const [answers, setAnswers] = useState(initialAnswers);
   const [announcement, setAnnouncement] = useState(initialAnnouncement);
   const [winnerIds, setWinnerIds] = useState(initialWinnerIds);
+  const [isClosed, setIsClosed] = useState(false);
   const metric = (result) =>
     type === "RANKED" ? result.points : type === "RATING" ? result.average : result.count;
   const max = Math.max(1, ...results.map(metric));
 
   useEffect(() => {
+    if (isClosed) return;
     let active = true;
 
     async function refresh() {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+
       try {
         const response = await fetch(`/api/polls/${slug}/results`, { cache: "no-store" });
         if (!response.ok) return;
 
         const data = await response.json();
         if (!active) return;
+
+        if (data.status === "CLOSED") {
+          setIsClosed(true);
+        }
 
         if (!data.revealed) {
           setResults([]);
@@ -50,12 +60,12 @@ export default function LiveResults({
       }
     }
 
-    const interval = setInterval(refresh, 4000);
+    const interval = setInterval(refresh, 5000);
     return () => {
       active = false;
       clearInterval(interval);
     };
-  }, [slug]);
+  }, [slug, isClosed]);
 
   return (
     <div className="space-y-4">

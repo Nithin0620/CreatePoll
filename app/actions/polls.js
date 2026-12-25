@@ -1,17 +1,21 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser, requireUser } from "@/lib/auth";
 import { canAccessPoll } from "@/lib/access";
+import { writeAuditLog } from "@/lib/audit";
 import { verifyCaptcha } from "@/lib/captcha";
 import { allowVoteAttempt, clientIp } from "@/lib/rate-limit";
-import { closeExpiredPolls, getTemplateDTO } from "@/lib/data";
+import { getTemplateDTO } from "@/lib/data";
+import { finalizePollDecisions } from "@/lib/decision-service";
 import { formatSlot } from "@/lib/datetime";
+import { hashInviteToken } from "@/lib/invite";
 import { hashPassword } from "@/lib/password";
+import { createSignedValue, readSignedValue } from "@/lib/signed-cookie";
 import { slugify, withSuffix } from "@/lib/slug";
 import { templateOptions, templateSlots } from "@/lib/templates";
 import {
@@ -19,8 +23,10 @@ import {
   parseClosingDate,
   parseMaxSelections,
   parsePassword,
+  parseQuorum,
   parseRevealCondition,
   parseScaleMax,
+  parseTimezoneOffset,
   parseVisibility,
   validateOptions,
   validateQuestion,
@@ -83,6 +89,7 @@ async function buildPollValues({ question, type, options, slots, scaleMax, formD
   const password = parsePassword(formData.get("password"));
   const count = type === "DATE_TIME" ? slots.length : options.length;
   const collectionId = await resolveCollectionId(formData.get("collectionId"), userId);
+  const offsetMinutes = parseTimezoneOffset(formData.get("timezoneOffsetMinutes"));
 
   return {
     question,
@@ -99,10 +106,12 @@ async function buildPollValues({ question, type, options, slots, scaleMax, formD
     allowChange: parseBoolean(formData.get("allowChange")),
     allowAddOptions: parseBoolean(formData.get("allowAddOptions")),
     allowComments: parseBoolean(formData.get("allowComments")),
+    requireSignIn: visibility === "RESTRICTED" ? true : parseBoolean(formData.get("requireSignIn")),
+    quorum: parseQuorum(formData.get("quorum")),
     groupDecision: parseBoolean(formData.get("groupDecision")),
     collectionId,
     maxSelections: parseMaxSelections(formData.get("maxSelections"), type, count),
-    closesAt: parseClosingDate(formData.get("closesAt")),
+    closesAt: parseClosingDate(formData.get("closesAt"), offsetMinutes),
     creatorId: userId,
     options: {
       create: optionRecords(type, options, slots),
@@ -115,13 +124,14 @@ async function buildPollValues({ question, type, options, slots, scaleMax, formD
 
 export async function createPoll(formData) {
   const user = await requireUser();
+  const offsetMinutes = parseTimezoneOffset(formData.get("timezoneOffsetMinutes"));
 
   let values;
   try {
     const type = validateType(formData.get("type"));
     const question = validateQuestion(formData.get("question"));
     const options = validateOptions(formData.getAll("options"), type);
-    const slots = validateSlotValues(formData.getAll("slots"), type);
+    const slots = validateSlotValues(formData.getAll("slots"), type, offsetMinutes);
     const scaleMax = parseScaleMax(formData.get("scaleMax"), type);
 
     values = await buildPollValues({
@@ -142,6 +152,14 @@ export async function createPoll(formData) {
     poll = await createUniquePoll(values);
   } catch (error) {
     redirect(`/new?error=${encodeURIComponent(error.message)}`);
+  }
+
+  const created = await prisma.poll.findUnique({
+    where: { slug: poll.slug },
+    select: { id: true },
+  });
+  if (created) {
+    await writeAuditLog({ pollId: created.id, actorId: user.id, action: "poll.created" });
   }
 
   revalidatePath("/");
@@ -182,9 +200,26 @@ export async function createPollFromTemplate(formData) {
   redirect(`/p/${poll.slug}?created=1`);
 }
 
+const VOTE_ERROR_MESSAGES = {
+  "poll-not-found": "That poll no longer exists.",
+  "access-denied": "You do not have access to this poll.",
+  "rate-limited": "Too many attempts. Please wait a moment and try again.",
+  "captcha-failed": "Please complete the verification and try again.",
+  closed: "This poll is closed.",
+  duplicate: "You have already voted in this poll.",
+  "nothing-to-change": "There is no vote to change yet.",
+  "invalid-selection": "Please check your selection and try again.",
+};
+
+function voteError(codeOrMessage) {
+  return {
+    ok: false,
+    error: VOTE_ERROR_MESSAGES[codeOrMessage] ?? codeOrMessage,
+  };
+}
+
 async function submitBallot(formData, changing) {
-  const user = await requireUser();
-  await closeExpiredPolls();
+  const user = await getCurrentUser();
 
   const slug = String(formData.get("slug") ?? "");
   const optionIds = formData.getAll("optionIds").map(String);
@@ -199,6 +234,7 @@ async function submitBallot(formData, changing) {
       maxSelections: true,
       scaleMax: true,
       allowChange: true,
+      requireSignIn: true,
       creatorId: true,
       visibility: true,
       passwordHash: true,
@@ -206,38 +242,55 @@ async function submitBallot(formData, changing) {
     },
   });
 
-  if (!poll) redirect("/?error=poll-not-found");
-  if (!(await canAccessPoll(poll, user.id))) redirect(`/p/${slug}?error=access-denied`);
+  if (!poll) return voteError("poll-not-found");
+
+  const needsSignIn = poll.requireSignIn || poll.visibility === "RESTRICTED";
+  if (needsSignIn && !user?.id) {
+    return voteError("Sign in to vote in this poll.");
+  }
+
+  const cookieStore = await cookies();
+  let guestId = null;
+  let voterTokenHash = null;
+  if (!user?.id) {
+    const existingGuest = readSignedValue(cookieStore.get("guest_voter_id")?.value);
+    guestId = existingGuest?.guestId ?? randomUUID();
+    voterTokenHash = hashInviteToken(guestId);
+  }
 
   const requestHeaders = await headers();
-  const allowed = await allowVoteAttempt({
-    pollId: poll.id,
-    ip: clientIp(requestHeaders),
-  });
+  const [hasAccess, allowed, captchaValid, existing] = await Promise.all([
+    canAccessPoll(poll, user?.id ?? null),
+    allowVoteAttempt({ pollId: poll.id, ip: clientIp(requestHeaders) }),
+    verifyCaptcha(formData.get("cf-turnstile-response")),
+    user?.id
+      ? prisma.ballot.findUnique({
+          where: { pollId_userId: { pollId: poll.id, userId: user.id } },
+          select: { id: true },
+        })
+      : prisma.ballot.findUnique({
+          where: { pollId_voterTokenHash: { pollId: poll.id, voterTokenHash } },
+          select: { id: true },
+        }),
+  ]);
 
-  if (!allowed) redirect(`/p/${slug}?error=rate-limited`);
-  if (!(await verifyCaptcha(formData.get("cf-turnstile-response")))) {
-    redirect(`/p/${slug}?error=captcha-failed`);
-  }
+  if (!hasAccess) return voteError("access-denied");
+  if (!allowed) return voteError("rate-limited");
+  if (!captchaValid) return voteError("captcha-failed");
 
   const validOptionIds = new Set(poll.options.map((option) => option.id));
   const uniqueIds = new Set(optionIds);
   const isClosed =
     poll.status === "CLOSED" || (poll.closesAt !== null && poll.closesAt <= new Date());
 
-  if (isClosed) redirect(`/p/${slug}?error=closed`);
-
-  const existing = await prisma.ballot.findUnique({
-    where: { pollId_userId: { pollId: poll.id, userId: user.id } },
-    select: { id: true },
-  });
+  if (isClosed) return voteError("closed");
 
   if (existing && !poll.allowChange) {
-    redirect(`/p/${slug}?error=duplicate`);
+    return voteError("duplicate");
   }
 
   if (changing && !existing) {
-    redirect(`/p/${slug}?error=nothing-to-change`);
+    return voteError("nothing-to-change");
   }
 
   const belongsToPoll = optionIds.every((id) => validOptionIds.has(id));
@@ -270,7 +323,7 @@ async function submitBallot(formData, changing) {
       }
     }
   } catch (error) {
-    redirect(`/p/${slug}?error=${encodeURIComponent(error.message)}`);
+    return voteError(error.message);
   }
 
   try {
@@ -289,7 +342,8 @@ async function submitBallot(formData, changing) {
       await prisma.ballot.create({
         data: {
           pollId: poll.id,
-          userId: user.id,
+          userId: user?.id ?? null,
+          voterTokenHash: user?.id ? null : voterTokenHash,
           selections: {
             create: selections,
           },
@@ -298,23 +352,40 @@ async function submitBallot(formData, changing) {
     }
   } catch (error) {
     if (error.code === "P2002") {
-      redirect(`/p/${slug}?error=duplicate`);
+      return voteError("duplicate");
     }
 
     throw error;
   }
 
+  if (!user?.id && guestId) {
+    cookieStore.set("guest_voter_id", createSignedValue({ guestId }, 60 * 60 * 24 * 365), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+  }
+
+  await writeAuditLog({
+    pollId: poll.id,
+    actorId: user?.id ?? null,
+    action: existing ? "ballot.changed" : "ballot.cast",
+    metadata: user?.id ? null : { guest: true },
+  });
+
   revalidatePath(`/p/${slug}`);
   revalidatePath("/");
-  redirect(`/p/${slug}?voted=1`);
+  return { ok: true, message: changing ? "Your vote was updated." : "Your vote is recorded." };
 }
 
-export async function castVote(formData) {
-  await submitBallot(formData, false);
+export async function castVote(_prevState, formData) {
+  return submitBallot(formData, false);
 }
 
-export async function changeVote(formData) {
-  await submitBallot(formData, true);
+export async function changeVote(_prevState, formData) {
+  return submitBallot(formData, true);
 }
 
 export async function duplicatePoll(formData) {
@@ -365,4 +436,119 @@ export async function duplicatePoll(formData) {
 
   revalidatePath("/");
   redirect(`/p/${duplicate.slug}?created=1`);
+}
+
+export async function closePoll(formData) {
+  const user = await requireUser();
+  const slug = String(formData.get("slug") ?? "");
+
+  const poll = await prisma.poll.findUnique({
+    where: { slug },
+    select: { id: true, creatorId: true, groupDecision: true },
+  });
+
+  if (!poll || poll.creatorId !== user.id) {
+    redirect(`/p/${slug}?error=unauthorized`);
+  }
+
+  await prisma.poll.update({
+    where: { id: poll.id },
+    data: { status: "CLOSED", closedAt: new Date() },
+  });
+
+  if (poll.groupDecision) {
+    await finalizePollDecisions();
+  }
+
+  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.closed" });
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath("/");
+}
+
+export async function reopenPoll(formData) {
+  const user = await requireUser();
+  const slug = String(formData.get("slug") ?? "");
+
+  const poll = await prisma.poll.findUnique({
+    where: { slug },
+    select: { id: true, creatorId: true, closesAt: true },
+  });
+
+  if (!poll || poll.creatorId !== user.id) {
+    redirect(`/p/${slug}?error=unauthorized`);
+  }
+
+  const pastClose = poll.closesAt && poll.closesAt <= new Date();
+  await prisma.poll.update({
+    where: { id: poll.id },
+    data: {
+      status: "OPEN",
+      closedAt: null,
+      closesAt: pastClose ? null : poll.closesAt,
+    },
+  });
+
+  await writeAuditLog({ pollId: poll.id, actorId: user.id, action: "poll.reopened" });
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath("/");
+}
+
+export async function editPoll(formData) {
+  const user = await requireUser();
+  const slug = String(formData.get("slug") ?? "");
+
+  const poll = await prisma.poll.findUnique({
+    where: { slug },
+    select: { id: true, creatorId: true },
+  });
+
+  if (!poll || poll.creatorId !== user.id) {
+    redirect(`/p/${slug}?error=unauthorized`);
+  }
+
+  let question;
+  let closesAt;
+  try {
+    question = validateQuestion(formData.get("question"));
+    const offsetMinutes = parseTimezoneOffset(formData.get("timezoneOffsetMinutes"));
+    closesAt = parseClosingDate(formData.get("closesAt"), offsetMinutes);
+  } catch (error) {
+    redirect(`/p/${slug}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  await prisma.poll.update({
+    where: { id: poll.id },
+    data: { question, closesAt },
+  });
+
+  await writeAuditLog({
+    pollId: poll.id,
+    actorId: user.id,
+    action: "poll.edited",
+    metadata: { question },
+  });
+
+  revalidatePath(`/p/${slug}`);
+  revalidatePath("/");
+}
+
+export async function deletePoll(formData) {
+  const user = await requireUser();
+  const slug = String(formData.get("slug") ?? "");
+
+  const poll = await prisma.poll.findUnique({
+    where: { slug },
+    select: { id: true, creatorId: true },
+  });
+
+  if (!poll || poll.creatorId !== user.id) {
+    redirect(`/p/${slug}?error=unauthorized`);
+  }
+
+  await prisma.poll.delete({ where: { id: poll.id } });
+
+  revalidatePath("/");
+  redirect("/?pollDeleted=1");
 }

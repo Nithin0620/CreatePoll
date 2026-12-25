@@ -83,6 +83,7 @@ model Poll {
   allowChange       Boolean          @default(false) @map("allow_change")
   allowAddOptions   Boolean          @default(false) @map("allow_add_options")
   allowComments     Boolean          @default(false) @map("allow_comments")
+  requireSignIn     Boolean          @default(true) @map("require_sign_in")
   quorum            Int              @default(1)
   scaleMax          Int              @default(5) @map("scale_max")
   collectionId      String?          @map("collection_id")
@@ -170,16 +171,18 @@ model PollComment {
 }
 
 model Ballot {
-  id          String            @id @default(cuid())
-  pollId      String            @map("poll_id")
-  userId      String            @map("user_id")
-  submittedAt DateTime          @default(now()) @map("submitted_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
-  poll        Poll              @relation(fields: [pollId], references: [id], onDelete: Cascade)
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  selections  BallotSelection[]
+  id             String            @id @default(cuid())
+  pollId         String            @map("poll_id")
+  userId         String?           @map("user_id")
+  voterTokenHash String?           @map("voter_token_hash")
+  submittedAt    DateTime          @default(now()) @map("submitted_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  poll           Poll              @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user           User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selections     BallotSelection[]
 
   @@unique([pollId, userId])
+  @@unique([pollId, voterTokenHash])
   @@index([pollId])
   @@map("ballots")
 }

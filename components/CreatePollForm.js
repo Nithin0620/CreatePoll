@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createPoll } from "@/app/actions/polls";
 import SubmitButton from "@/components/SubmitButton";
 
@@ -14,24 +14,81 @@ const TYPES = [
   { value: "OPEN", label: "Open answer", hint: "Collect short text answers" },
 ];
 
-export default function CreatePollForm({ error, collections = [] }) {
-  const [type, setType] = useState("SINGLE");
-  const [options, setOptions] = useState(["", ""]);
-  const [slots, setSlots] = useState(["", ""]);
-  const [scaleMax, setScaleMax] = useState("5");
+const emptySubscribe = () => () => {};
+
+function initialOptionsFrom(template) {
+  const list = template?.payload?.options;
+  if (Array.isArray(list) && list.length >= 2) return list.map(String);
+  return ["", ""];
+}
+
+function initialSlotsFrom(template) {
+  const list = template?.payload?.slots;
+  if (Array.isArray(list) && list.length >= 2) {
+    return list.map((slot) => {
+      const raw = typeof slot === "string" ? slot : slot?.start;
+      const date = raw ? new Date(raw) : null;
+      return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 16) : "";
+    });
+  }
+  return ["", ""];
+}
+
+export default function CreatePollForm({ error, collections = [], initialTemplate = null }) {
+  const [question, setQuestion] = useState(
+    initialTemplate?.payload?.question ?? initialTemplate?.name ?? "",
+  );
+  const [type, setType] = useState(initialTemplate?.type ?? "SINGLE");
+  const [options, setOptions] = useState(() => initialOptionsFrom(initialTemplate));
+  const [slots, setSlots] = useState(() => initialSlotsFrom(initialTemplate));
+  const [scaleMax, setScaleMax] = useState(String(initialTemplate?.payload?.scaleMax ?? "5"));
   const [visibility, setVisibility] = useState("PUBLIC");
   const [hideResults, setHideResults] = useState(false);
+  const [revealCondition, setRevealCondition] = useState("IMMEDIATE");
+  const [requireSignIn, setRequireSignIn] = useState(true);
+  const timezoneOffset = useSyncExternalStore(
+    emptySubscribe,
+    () => new Date().getTimezoneOffset(),
+    () => 0,
+  );
 
   function updateOption(index, value) {
     setOptions((current) => current.map((option, i) => (i === index ? value : option)));
+  }
+
+  function removeOption(index) {
+    setOptions((current) => (current.length > 2 ? current.filter((_, i) => i !== index) : current));
   }
 
   function updateSlot(index, value) {
     setSlots((current) => current.map((slot, i) => (i === index ? value : slot)));
   }
 
+  function removeSlot(index) {
+    setSlots((current) => (current.length > 2 ? current.filter((_, i) => i !== index) : current));
+  }
+
+  function handleHideResultsChange(checked) {
+    setHideResults(checked);
+    if (checked && revealCondition === "IMMEDIATE") {
+      setRevealCondition("CLOSED");
+    } else if (!checked) {
+      setRevealCondition("IMMEDIATE");
+    }
+  }
+
+  function handleVisibilityChange(nextVisibility) {
+    setVisibility(nextVisibility);
+    if (nextVisibility === "RESTRICTED") {
+      setRequireSignIn(true);
+    } else if (revealCondition === "ALL_VOTED") {
+      setRevealCondition(hideResults ? "CLOSED" : "IMMEDIATE");
+    }
+  }
+
   return (
     <form action={createPoll} className="space-y-7">
+      <input type="hidden" name="timezoneOffsetMinutes" value={timezoneOffset} />
       {error ? (
         <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
       ) : null}
@@ -46,6 +103,8 @@ export default function CreatePollForm({ error, collections = [] }) {
           required
           minLength={3}
           maxLength={200}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
           placeholder="Where should we go this weekend?"
           className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
         />
@@ -86,18 +145,31 @@ export default function CreatePollForm({ error, collections = [] }) {
         </p>
       ) : type === "DATE_TIME" ? (
         <div>
-          <span className="mb-2 block text-sm font-medium text-slate-700">Time slots (UTC)</span>
+          <span className="mb-2 block text-sm font-medium text-slate-700">
+            Time slots (your local time)
+          </span>
           <div className="space-y-2">
             {slots.map((slot, index) => (
-              <input
-                key={index}
-                name="slots"
-                type="datetime-local"
-                value={slot}
-                onChange={(event) => updateSlot(index, event.target.value)}
-                required
-                className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-slate-900"
-              />
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  name="slots"
+                  type="datetime-local"
+                  value={slot}
+                  onChange={(event) => updateSlot(index, event.target.value)}
+                  required
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-slate-900"
+                />
+                {slots.length > 2 ? (
+                  <button
+                    type="button"
+                    onClick={() => removeSlot(index)}
+                    aria-label={`Remove slot ${index + 1}`}
+                    className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
           {slots.length < 20 ? (
@@ -115,16 +187,27 @@ export default function CreatePollForm({ error, collections = [] }) {
           <span className="mb-2 block text-sm font-medium text-slate-700">Options</span>
           <div className="space-y-2">
             {options.map((option, index) => (
-              <input
-                key={index}
-                name="options"
-                value={option}
-                onChange={(event) => updateOption(index, event.target.value)}
-                required
-                maxLength={120}
-                placeholder={`Option ${index + 1}`}
-                className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
+              <div key={index} className="flex items-center gap-2">
+                <input
+                  name="options"
+                  value={option}
+                  onChange={(event) => updateOption(index, event.target.value)}
+                  required
+                  maxLength={120}
+                  placeholder={`Option ${index + 1}`}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+                {options.length > 2 ? (
+                  <button
+                    type="button"
+                    onClick={() => removeOption(index)}
+                    aria-label={`Remove option ${index + 1}`}
+                    className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
           {options.length < 20 ? (
@@ -217,12 +300,26 @@ export default function CreatePollForm({ error, collections = [] }) {
               id="visibility"
               name="visibility"
               value={visibility}
-              onChange={(event) => setVisibility(event.target.value)}
+              onChange={(event) => handleVisibilityChange(event.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="PUBLIC">Anyone with the link</option>
               <option value="RESTRICTED">Only invited members</option>
             </select>
+          </div>
+          <div>
+            <label htmlFor="quorum" className="mb-1 block text-xs font-medium text-slate-600">
+              Minimum votes (quorum)
+            </label>
+            <input
+              id="quorum"
+              name="quorum"
+              type="number"
+              min={1}
+              max={10000}
+              defaultValue={1}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            />
           </div>
           <div>
             <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-600">
@@ -245,6 +342,8 @@ export default function CreatePollForm({ error, collections = [] }) {
             <select
               id="revealCondition"
               name="revealCondition"
+              value={revealCondition}
+              onChange={(event) => setRevealCondition(event.target.value)}
               disabled={!hideResults}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
             >
@@ -261,6 +360,17 @@ export default function CreatePollForm({ error, collections = [] }) {
         </div>
         <div className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
           <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="requireSignIn"
+              checked={requireSignIn}
+              disabled={visibility === "RESTRICTED"}
+              onChange={(event) => setRequireSignIn(event.target.checked)}
+              className="rounded border-slate-300"
+            />
+            Require Google sign-in to vote
+          </label>
+          <label className="flex items-center gap-2">
             <input type="checkbox" name="anonymous" className="rounded border-slate-300" />
             Anonymous votes and comments
           </label>
@@ -269,7 +379,7 @@ export default function CreatePollForm({ error, collections = [] }) {
               type="checkbox"
               name="hideResults"
               checked={hideResults}
-              onChange={(event) => setHideResults(event.target.checked)}
+              onChange={(event) => handleHideResultsChange(event.target.checked)}
               className="rounded border-slate-300"
             />
             Hide results until reveal time

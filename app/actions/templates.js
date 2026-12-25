@@ -41,5 +41,4 @@ export async function saveTemplate(formData) {
   });
 
   revalidatePath("/");
-  redirect(`/p/${slug}?templateSaved=1`);
 }

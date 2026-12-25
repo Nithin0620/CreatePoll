@@ -1,11 +1,11 @@
 "use client";
 
 import Script from "next/script";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { castVote } from "@/app/actions/polls";
-import { formatSlot } from "@/lib/datetime";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import LocalSlot from "@/components/LocalSlot";
 
 function SubmitButton({ disabled, label }) {
   const { pending } = useFormStatus();
@@ -30,12 +30,13 @@ function SubmitButton({ disabled, label }) {
 }
 
 function optionText(option, type) {
-  return type === "DATE_TIME" ? formatSlot(option.value, "UTC") : option.label;
+  return type === "DATE_TIME" ? <LocalSlot value={option.value} /> : option.label;
 }
 
 export default function VoteForm({ poll, action = castVote, label = "Submit vote" }) {
   const type = poll.type;
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const [state, formAction] = useActionState(action, null);
   const [selected, setSelected] = useState(poll.myOptionIds ?? []);
   const [ranks, setRanks] = useState(
     poll.myRanks ?? Object.fromEntries(poll.options.map((option, index) => [option.id, index + 1])),
@@ -69,8 +70,15 @@ export default function VoteForm({ poll, action = castVote, label = "Submit vote
   );
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={formAction} className="space-y-4">
       <input type="hidden" name="slug" value={poll.slug} />
+
+      {state?.error ? (
+        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</p>
+      ) : null}
+      {state?.ok ? (
+        <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{state.message}</p>
+      ) : null}
 
       {siteKey ? (
         <div>

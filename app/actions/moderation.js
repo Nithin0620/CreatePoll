@@ -41,7 +41,6 @@ export async function moderateComment(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?moderated=1`);
 }
 
 export async function moderateAnswer(formData) {
@@ -78,5 +77,4 @@ export async function moderateAnswer(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?moderated=1`);
 }

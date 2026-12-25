@@ -34,7 +34,6 @@ export async function createCollection(formData) {
   });
 
   revalidatePath("/");
-  redirect("/?collectionCreated=1");
 }
 
 export async function renameCollection(formData) {
@@ -117,5 +116,4 @@ export async function setPollCollection(formData) {
 
   revalidatePath("/");
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?collectionUpdated=1`);
 }

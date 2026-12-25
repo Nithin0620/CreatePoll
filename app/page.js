@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createCollection } from "@/app/actions/collections";
-import { createPollFromTemplate } from "@/app/actions/polls";
 import Header from "@/components/Header";
 import LandingPage from "@/components/LandingPage";
 import PollCard from "@/components/PollCard";
@@ -44,9 +43,12 @@ export default async function Home({ searchParams }) {
   }
 
   const user = { name: sessionUser.name, email: sessionUser.email };
-  const data = await getHomeDTO(sessionUser.id);
-  const templates = await getTemplatesDTO(sessionUser.id);
-  const { error, collectionCreated, collectionDeleted } = await searchParams;
+  const [data, templates, resolvedSearchParams] = await Promise.all([
+    getHomeDTO(sessionUser.id),
+    getTemplatesDTO(sessionUser.id),
+    searchParams,
+  ]);
+  const { error, collectionCreated, collectionDeleted, pollDeleted } = resolvedSearchParams;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -64,6 +66,11 @@ export default async function Home({ searchParams }) {
         {collectionDeleted ? (
           <p className="mb-8 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             Collection deleted.
+          </p>
+        ) : null}
+        {pollDeleted ? (
+          <p className="mb-8 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            Poll deleted.
           </p>
         ) : null}
 
@@ -145,22 +152,19 @@ export default async function Home({ searchParams }) {
               </h2>
               <div className="grid gap-3 md:grid-cols-3">
                 {templates.map((template) => (
-                  <form
+                  <div
                     key={template.id}
-                    action={createPollFromTemplate}
                     className="rounded-xl border border-slate-200 bg-white p-4"
                   >
-                    <input type="hidden" name="templateId" value={template.id} />
                     <p className="text-sm font-semibold text-slate-900">{template.name}</p>
                     <p className="mt-1 text-xs text-slate-500">{template.type}</p>
-                    <SubmitButton
-                      pendingText="Loading template…"
-                      spinnerSize="xs"
-                      className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                    <Link
+                      href={`/new?template=${encodeURIComponent(template.id)}`}
+                      className="mt-3 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-800"
                     >
                       Use template →
-                    </SubmitButton>
-                  </form>
+                    </Link>
+                  </div>
                 ))}
               </div>
             </section>

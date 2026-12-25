@@ -1,19 +1,21 @@
-import { createPollFromTemplate } from "@/app/actions/polls";
+import Link from "next/link";
 import Header from "@/components/Header";
 import CreatePollForm from "@/components/CreatePollForm";
 import GoogleButton from "@/components/GoogleButton";
-import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
-import { getCollectionsDTO, getTemplatesDTO } from "@/lib/data";
+import { getCollectionsDTO, getTemplateDTO, getTemplatesDTO } from "@/lib/data";
 
 export const instant = false;
 
 export default async function NewPoll({ searchParams }) {
   const sessionUser = await getCurrentUser();
   const user = sessionUser ? { name: sessionUser.name, email: sessionUser.email } : null;
-  const { error } = await searchParams;
-  const templates = await getTemplatesDTO(sessionUser?.id ?? null);
-  const collections = await getCollectionsDTO(sessionUser?.id ?? null);
+  const { error, template: templateId } = await searchParams;
+  const [templates, collections, initialTemplate] = await Promise.all([
+    getTemplatesDTO(sessionUser?.id ?? null),
+    getCollectionsDTO(sessionUser?.id ?? null),
+    templateId ? getTemplateDTO(String(templateId), sessionUser?.id ?? null) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -33,7 +35,7 @@ export default async function NewPoll({ searchParams }) {
             <h1 className="mb-8 text-3xl font-semibold tracking-tight text-slate-900">
               Create a poll
             </h1>
-            <CreatePollForm error={error} collections={collections} />
+            <CreatePollForm error={error} collections={collections} initialTemplate={initialTemplate} />
 
             {templates.length ? (
               <section className="mt-10 space-y-3">
@@ -42,22 +44,19 @@ export default async function NewPoll({ searchParams }) {
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {templates.map((template) => (
-                    <form
+                    <div
                       key={template.id}
-                      action={createPollFromTemplate}
                       className="rounded-xl border border-slate-200 bg-white p-4"
                     >
-                      <input type="hidden" name="templateId" value={template.id} />
                       <p className="text-sm font-semibold text-slate-900">{template.name}</p>
                       <p className="mt-1 text-xs text-slate-500">{template.type}</p>
-                      <SubmitButton
-                        pendingText="Loading template…"
-                        spinnerSize="xs"
-                        className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                      <Link
+                        href={`/new?template=${encodeURIComponent(template.id)}`}
+                        className="mt-3 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-800"
                       >
                         Use template →
-                      </SubmitButton>
-                    </form>
+                      </Link>
+                    </div>
                   ))}
                 </div>
               </section>

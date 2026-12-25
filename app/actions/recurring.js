@@ -44,7 +44,6 @@ export async function createRecurringPoll(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?recurringCreated=1`);
 }
 
 export async function toggleRecurringPoll(formData) {
@@ -73,5 +72,4 @@ export async function toggleRecurringPoll(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?recurringUpdated=1`);
 }

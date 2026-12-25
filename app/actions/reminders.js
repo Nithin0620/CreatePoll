@@ -47,5 +47,4 @@ export async function setReminderOptIn(formData) {
   });
 
   revalidatePath(`/p/${slug}`);
-  redirect(`/p/${slug}?reminderUpdated=1`);
 }

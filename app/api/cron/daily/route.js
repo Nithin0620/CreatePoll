@@ -1,5 +1,5 @@
 import { closeExpiredPolls } from "@/lib/data";
-import { runReminderJob, runRecurringJob } from "@/lib/jobs";
+import { cleanupExpiredRateLimits, runReminderJob, runRecurringJob } from "@/lib/jobs";
 
 async function handle(request) {
   const secret = process.env.CRON_SECRET;
@@ -9,10 +9,11 @@ async function handle(request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [closed, reminders, recurring] = await Promise.allSettled([
+  const [closed, reminders, recurring, rateLimits] = await Promise.allSettled([
     closeExpiredPolls(),
     runReminderJob(),
     runRecurringJob(),
+    cleanupExpiredRateLimits(),
   ]);
 
   return Response.json({
@@ -20,6 +21,7 @@ async function handle(request) {
     closed: closed.status === "fulfilled" ? closed.value : { error: closed.reason?.message },
     reminders: reminders.status === "fulfilled" ? reminders.value : { error: reminders.reason?.message },
     recurring: recurring.status === "fulfilled" ? recurring.value : { error: recurring.reason?.message },
+    rateLimits: rateLimits.status === "fulfilled" ? rateLimits.value : { error: rateLimits.reason?.message },
   });
 }
 

@@ -6,17 +6,17 @@ import { moderateAnswer, moderateComment } from "@/app/actions/moderation";
 import { createRecurringPoll, toggleRecurringPoll } from "@/app/actions/recurring";
 import { setReminderOptIn } from "@/app/actions/reminders";
 import { addComment, addOption, createInvite, revealPoll, verifyPollPassword } from "@/app/actions/privacy";
-import { changeVote } from "@/app/actions/polls";
+import { changeVote, closePoll, deletePoll, editPoll, reopenPoll } from "@/app/actions/polls";
 import { saveTemplate } from "@/app/actions/templates";
 import Countdown from "@/components/Countdown";
 import GoogleButton from "@/components/GoogleButton";
 import LiveResults from "@/components/LiveResults";
+import LocalSlot from "@/components/LocalSlot";
 import SharePanel from "@/components/SharePanel";
 import VoteForm from "@/components/VoteForm";
 import SubmitButton from "@/components/SubmitButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollectionsDTO, getPollDTO, getRecurringDTO } from "@/lib/data";
-import { formatSlot } from "@/lib/datetime";
 
 export const instant = false;
 
@@ -31,7 +31,7 @@ const TYPE_LABELS = {
 };
 
 function optionText(option, type) {
-  return type === "DATE_TIME" ? formatSlot(option.value, "UTC") : option.label;
+  return type === "DATE_TIME" ? <LocalSlot value={option.value} /> : option.label;
 }
 
 const messages = {
@@ -124,11 +124,15 @@ export default async function PollPage({ params, searchParams }) {
     (query.moderated ? messages.moderated : null);
 
   const isError = Boolean(query.error);
-  const canVote = Boolean(user) && !hasVoted && poll.status === "OPEN";
+  const needsSignIn = poll.requireSignIn || poll.visibility === "RESTRICTED";
+  const canGuestVote = !needsSignIn && !user;
+  const canVote = (Boolean(user) || canGuestVote) && !hasVoted && poll.status === "OPEN";
   const showResults =
     poll.revealed && (hasVoted || poll.status === "CLOSED" || poll.isCreator);
-  const recurring = poll.gate ? [] : await getRecurringDTO(slug, user?.id ?? null);
-  const collections = poll.isCreator ? await getCollectionsDTO(user.id) : [];
+  const [recurring, collections] = await Promise.all([
+    poll.gate || !poll.isCreator ? Promise.resolve([]) : getRecurringDTO(slug, user?.id ?? null),
+    poll.isCreator ? getCollectionsDTO(user.id) : Promise.resolve([]),
+  ]);
 
   if (poll.gate) {
     return (
@@ -238,7 +242,7 @@ export default async function PollPage({ params, searchParams }) {
           ) : null}
 
           <div className="mt-8">
-            {!user ? (
+            {!user && needsSignIn && !hasVoted ? (
               <>
                 <ul className="space-y-2">
                   {poll.options.map((option) => (
@@ -264,7 +268,9 @@ export default async function PollPage({ params, searchParams }) {
               <>
                 <VoteForm poll={poll} />
                 <p className="mt-3 text-center text-xs text-slate-400">
-                  Your selection is private.
+                  {canGuestVote
+                    ? "Voting as guest — one ballot per browser."
+                    : "Your selection is private."}
                 </p>
               </>
             ) : poll.canChangeVote ? (
@@ -694,6 +700,49 @@ export default async function PollPage({ params, searchParams }) {
                 Save
               </SubmitButton>
             </form>
+          </section>
+        ) : null}
+
+        {poll.isCreator ? (
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <h2 className="text-sm font-semibold text-slate-900">Poll controls</h2>
+            <form action={editPoll} className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <input type="hidden" name="slug" value={poll.slug} />
+              <input
+                name="question"
+                required
+                minLength={3}
+                maxLength={200}
+                defaultValue={poll.question}
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <SubmitButton
+                pendingText="Saving…"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+              >
+                Save question
+              </SubmitButton>
+            </form>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <form action={poll.status === "OPEN" ? closePoll : reopenPoll}>
+                <input type="hidden" name="slug" value={poll.slug} />
+                <SubmitButton
+                  pendingText={poll.status === "OPEN" ? "Closing…" : "Reopening…"}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {poll.status === "OPEN" ? "Close poll early" : "Reopen poll"}
+                </SubmitButton>
+              </form>
+              <form action={deletePoll}>
+                <input type="hidden" name="slug" value={poll.slug} />
+                <SubmitButton
+                  pendingText="Deleting…"
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                >
+                  Delete poll
+                </SubmitButton>
+              </form>
+            </div>
           </section>
         ) : null}
 
