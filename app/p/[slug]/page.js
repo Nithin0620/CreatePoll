@@ -333,6 +333,14 @@ export default async function PollPage({ params, searchParams }) {
               type={poll.type}
               scaleMax={poll.scaleMax}
             />
+            <div className="mt-4 border-t border-slate-100 pt-3 text-right">
+              <Link
+                href={`/p/${poll.slug}/results`}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+              >
+                Open full results view →
+              </Link>
+            </div>
           </section>
         ) : poll.hideResults ? (
           <section className="rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">

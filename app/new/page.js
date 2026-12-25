@@ -21,7 +21,7 @@ export default async function NewPoll({ searchParams }) {
     <div className="min-h-screen bg-slate-50">
       <Header user={user} />
 
-      <main className="mx-auto w-full max-w-xl px-5 py-12">
+      <main className="mx-auto w-full max-w-5xl px-5 py-12">
         {!user ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <h1 className="text-2xl font-semibold text-slate-900">Sign in to create a poll</h1>
