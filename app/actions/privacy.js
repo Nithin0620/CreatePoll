@@ -97,8 +97,9 @@ export async function createInvite(formData) {
       });
       emailStatus = result.delivered ? "&emailSent=1" : "&emailSkipped=1";
     } catch (err) {
-      console.warn("[invite-email]", err?.message);
-      emailStatus = "&emailFailed=1";
+      const reason = String(err?.message ?? "Unknown error").slice(0, 180);
+      console.warn("[invite-email]", reason);
+      emailStatus = `&emailFailed=${encodeURIComponent(reason)}`;
     }
   }
 

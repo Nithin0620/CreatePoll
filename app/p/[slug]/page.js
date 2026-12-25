@@ -127,7 +127,9 @@ export default async function PollPage({ params, searchParams }) {
     (query.moderated ? messages.moderated : null) ||
     (query.emailSent ? messages.emailSent : null) ||
     (query.emailSkipped ? messages.emailSkipped : null) ||
-    (query.emailFailed ? messages.emailFailed : null);
+    (query.emailFailed
+      ? `${messages.emailFailed} (${decodeURIComponent(String(query.emailFailed))})`
+      : null);
 
   const isError = Boolean(query.error || query.emailFailed);
   const needsSignIn = poll.requireSignIn || poll.visibility === "RESTRICTED";
